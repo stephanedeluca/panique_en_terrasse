@@ -227,26 +227,23 @@ class LaLineaPainter extends CustomPainter {
     final maxWorldX = cameraX + size.width + 40;
     groundPath.moveTo(-40, sy(terrain.heightAt(minWorldX)));
 
-    // Table bistrot de départ (comptoir à x = 35) — atténuée en arrière-plan
-    final cafeBgPaint = Paint()
-      ..filterQuality = FilterQuality.high
-      ..color = Colors.white.withOpacity(0.48);
+    // Table bistrot de départ (comptoir à x = 35) — atténuée en arrière-plan, complète sans bord tronqué
+    final cafeBgLinePaint = Paint()
+      ..color = Colors.white.withOpacity(0.48)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
 
     final startScreenX = 35 - cameraX;
     final startGroundY = sy(terrain.heightAt(35));
     if (startScreenX > -200 && startScreenX < size.width + 200) {
-      if (SpriteBank.instance.isLoaded) {
-        final img = SpriteBank.instance.leftCafe;
-        canvas.save();
-        canvas.translate(startScreenX - 60, startGroundY);
-        canvas.scale(0.36, 0.36);
-        canvas.drawImage(img, Offset(0, -img.height.toDouble()), cafeBgPaint);
-        canvas.restore();
-      } else {
-        _drawBistroTable(
-            canvas, Offset(startScreenX, startGroundY), linePaint, maskPaint,
-            customerFacingRight: true);
-      }
+      _drawBgCoupleTable(
+        canvas,
+        Offset(startScreenX, startGroundY),
+        cafeBgLinePaint,
+        scale: 1.35,
+      );
     }
 
     // Parcours du relief (paliers, rampes, escaliers) + obstacles posés sur le sol
@@ -308,10 +305,7 @@ class LaLineaPainter extends CustomPainter {
       }
     }
 
-    // Tables de terrasse intermédiaires en profondeur : alignées SUR la ligne du sol (gy), plus petites et variées
-    final depthTablePaint = Paint()
-      ..filterQuality = FilterQuality.high
-      ..color = Colors.white.withOpacity(0.34);
+    // Tables de terrasse intermédiaires en profondeur : alignées SUR la ligne du sol (gy), complètes et variées
     final depthLinePaint = Paint()
       ..color = Colors.white.withOpacity(0.34)
       ..style = PaintingStyle.stroke
@@ -325,24 +319,14 @@ class LaLineaPainter extends CustomPainter {
       if (sx > -220 && sx < size.width + 220) {
         final gy = sy(terrain.heightAt(tx));
         final variety = i % 4;
-        if (variety == 0 && SpriteBank.instance.isLoaded) {
-          final img = SpriteBank.instance.leftCafe;
-          canvas.save();
-          canvas.translate(sx - 40, gy);
-          canvas.scale(0.24, 0.24);
-          canvas.drawImage(img, Offset(0, -img.height.toDouble()), depthTablePaint);
-          canvas.restore();
+        if (variety == 0) {
+          _drawBgCoupleTable(canvas, Offset(sx, gy), depthLinePaint);
         } else if (variety == 1) {
           _drawBgParasolTable(canvas, Offset(sx, gy), depthLinePaint);
         } else if (variety == 2) {
           _drawBgEmptyBistroTable(canvas, Offset(sx, gy), depthLinePaint);
-        } else if (SpriteBank.instance.isLoaded) {
-          final img = SpriteBank.instance.rightCafe;
-          canvas.save();
-          canvas.translate(sx - 35, gy);
-          canvas.scale(0.24, 0.24);
-          canvas.drawImage(img, Offset(0, -img.height.toDouble()), depthTablePaint);
-          canvas.restore();
+        } else {
+          _drawBgSingleClientTable(canvas, Offset(sx, gy), depthLinePaint);
         }
       }
     }
@@ -413,6 +397,111 @@ class LaLineaPainter extends CustomPainter {
       ..moveTo(base.dx - 46, base.dy - 92)
       ..quadraticBezierTo(base.dx, base.dy - 122, base.dx + 46, base.dy - 92)
       ..lineTo(base.dx - 46, base.dy - 92);
+    canvas.drawPath(p, paint);
+  }
+
+  void _drawBgCoupleTable(
+    Canvas canvas,
+    Offset base,
+    Paint paint, {
+    double scale = 1.0,
+  }) {
+    canvas.save();
+    canvas.translate(base.dx, base.dy);
+    canvas.scale(scale, scale);
+    final p = Path()
+      // Table bistrot centrale
+      ..moveTo(-12, 0)
+      ..lineTo(12, 0)
+      ..moveTo(0, 0)
+      ..lineTo(0, -36)
+      ..moveTo(-24, -36)
+      ..lineTo(24, -36)
+      // Tasse et verre sur la table
+      ..moveTo(-11, -36)
+      ..lineTo(-11, -43)
+      ..lineTo(-4, -43)
+      ..lineTo(-4, -36)
+      ..moveTo(5, -36)
+      ..lineTo(6, -47)
+      ..lineTo(11, -47)
+      ..lineTo(12, -36)
+      // Client gauche complet (chaise + personnage assis face à droite)
+      ..moveTo(-42, 0)
+      ..lineTo(-42, -52)
+      ..quadraticBezierTo(-34, -56, -32, -24)
+      ..lineTo(-32, 0)
+      ..moveTo(-36, -24)
+      ..lineTo(-22, -24)
+      ..lineTo(-20, 0)
+      // Buste + tête profil gauche
+      ..moveTo(-34, -24)
+      ..quadraticBezierTo(-36, -54, -28, -58)
+      ..quadraticBezierTo(-24, -74, -33, -76)
+      ..quadraticBezierTo(-42, -75, -39, -56)
+      // Nez + bras vers la table
+      ..moveTo(-25, -67)
+      ..lineTo(-20, -65)
+      ..lineTo(-24, -62)
+      ..moveTo(-29, -48)
+      ..quadraticBezierTo(-18, -46, -13, -40)
+      // Client droit complet (chaise + personnage assis face à gauche)
+      ..moveTo(42, 0)
+      ..lineTo(42, -52)
+      ..quadraticBezierTo(34, -56, 32, -24)
+      ..lineTo(32, 0)
+      ..moveTo(36, -24)
+      ..lineTo(22, -24)
+      ..lineTo(20, 0)
+      ..moveTo(34, -24)
+      ..quadraticBezierTo(36, -54, 28, -58)
+      ..quadraticBezierTo(24, -74, 33, -76)
+      ..quadraticBezierTo(42, -75, 39, -56)
+      ..moveTo(25, -67)
+      ..lineTo(20, -65)
+      ..lineTo(24, -62)
+      ..moveTo(29, -48)
+      ..quadraticBezierTo(18, -46, 13, -40);
+    canvas.drawPath(p, paint);
+    canvas.restore();
+  }
+
+  void _drawBgSingleClientTable(Canvas canvas, Offset base, Paint paint) {
+    // Table bistrot avec un seul client complet à droite lisant/buvant son café
+    final p = Path()
+      ..moveTo(base.dx - 10, base.dy)
+      ..lineTo(base.dx + 10, base.dy)
+      ..moveTo(base.dx, base.dy)
+      ..lineTo(base.dx, base.dy - 36)
+      ..moveTo(base.dx - 22, base.dy - 36)
+      ..lineTo(base.dx + 20, base.dy - 36)
+      // Chaise vide à gauche
+      ..moveTo(base.dx - 34, base.dy)
+      ..lineTo(base.dx - 34, base.dy - 46)
+      ..quadraticBezierTo(base.dx - 26, base.dy - 50, base.dx - 24, base.dy - 22)
+      ..lineTo(base.dx - 24, base.dy)
+      // Tasse fumante sur la table
+      ..moveTo(base.dx - 4, base.dy - 36)
+      ..lineTo(base.dx - 4, base.dy - 43)
+      ..lineTo(base.dx + 3, base.dy - 43)
+      ..lineTo(base.dx + 3, base.dy - 36)
+      // Client complet à droite
+      ..moveTo(base.dx + 38, base.dy)
+      ..lineTo(base.dx + 38, base.dy - 52)
+      ..quadraticBezierTo(base.dx + 30, base.dy - 56, base.dx + 28, base.dy - 24)
+      ..lineTo(base.dx + 28, base.dy)
+      ..moveTo(base.dx + 32, base.dy - 24)
+      ..lineTo(base.dx + 18, base.dy - 24)
+      ..lineTo(base.dx + 16, base.dy)
+      ..moveTo(base.dx + 30, base.dy - 24)
+      ..quadraticBezierTo(base.dx + 32, base.dy - 54, base.dx + 24, base.dy - 58)
+      ..quadraticBezierTo(base.dx + 20, base.dy - 74, base.dx + 29, base.dy - 76)
+      ..quadraticBezierTo(base.dx + 38, base.dy - 75, base.dx + 35, base.dy - 56)
+      ..moveTo(base.dx + 21, base.dy - 67)
+      ..lineTo(base.dx + 16, base.dy - 65)
+      ..lineTo(base.dx + 20, base.dy - 62)
+      ..moveTo(base.dx + 25, base.dy - 48)
+      ..quadraticBezierTo(base.dx + 14, base.dy - 46, base.dx + 9, base.dy - 40);
     canvas.drawPath(p, paint);
   }
 
