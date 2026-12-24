@@ -39,6 +39,8 @@ class _GameScreenState extends State<GameScreen>
   Timer? _btSyncTimer;
   StreamSubscription<RemoteWaiterPacket>? _btSub;
   bool _waitingToStart = true;
+  bool _localReady = false;
+  bool _remoteReady = false;
   final FocusNode _focusNode = FocusNode();
 
   @override
@@ -56,8 +58,13 @@ class _GameScreenState extends State<GameScreen>
 
     _btSub = bt.incomingPackets.listen((pkt) {
       if (!mounted) return;
-      if (pkt.startRace && _waitingToStart) {
-        setState(() => _waitingToStart = false);
+      if (pkt.ready && _waitingToStart) {
+        setState(() {
+          _remoteReady = true;
+          if (_localReady && _remoteReady) {
+            _waitingToStart = false;
+          }
+        });
       }
       final p2 = _engine.player2;
       if (p2 != null) {
@@ -114,23 +121,31 @@ class _GameScreenState extends State<GameScreen>
     _lastTick = Duration.zero;
     _paused = false;
     _waitingToStart = showIntro;
+    _localReady = !showIntro;
+    _remoteReady = false;
   }
 
   void _dismissIntroIfNeeded() {
-    if (_waitingToStart) {
+    if (!_waitingToStart) return;
+    if (widget.mode == GameMode.bluetooth && widget.bluetoothService != null) {
+      setState(() {
+        _localReady = true;
+        if (_localReady && _remoteReady) {
+          _waitingToStart = false;
+        }
+      });
+      final p1 = _engine.player1;
+      widget.bluetoothService!.sendPacket(RemoteWaiterPacket(
+        x: p1.x,
+        y: p1.y,
+        speed: p1.speed,
+        trayAngle: p1.trayAngle,
+        cupsRemaining: p1.cupsRemaining,
+        finished: p1.finished,
+        ready: true,
+      ));
+    } else {
       setState(() => _waitingToStart = false);
-      if (widget.mode == GameMode.bluetooth && widget.bluetoothService != null) {
-        final p1 = _engine.player1;
-        widget.bluetoothService!.sendPacket(RemoteWaiterPacket(
-          x: p1.x,
-          y: p1.y,
-          speed: p1.speed,
-          trayAngle: p1.trayAngle,
-          cupsRemaining: p1.cupsRemaining,
-          finished: p1.finished,
-          startRace: true,
-        ));
-      }
     }
   }
 
@@ -289,10 +304,21 @@ class _GameScreenState extends State<GameScreen>
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              _engine.level.subtitle,
+                              widget.mode == GameMode.bluetooth
+                                  ? (_localReady && !_remoteReady
+                                      ? 'Prêt ! En attente de l\'autre joueur...'
+                                      : (_remoteReady && !_localReady
+                                          ? 'Adversaire prêt ! Touchez pour démarrer ensemble !'
+                                          : 'Touchez pour vous déclarer prêt (départ simultané)'))
+                                  : _engine.level.subtitle,
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                  color: Colors.white70, fontSize: 12),
+                              style: TextStyle(
+                                color: widget.mode == GameMode.bluetooth
+                                    ? const Color(0xFFFFD600)
+                                    : Colors.white70,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ],
                         ),
