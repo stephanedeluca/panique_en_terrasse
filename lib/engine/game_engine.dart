@@ -12,6 +12,7 @@ class GameEngine {
   final List<Obstacle> obstacles = [];
   final List<double> passingTableXs = [];
   final List<FlyingCup> flyingCups = [];
+  final List<ThrownBanana> thrownBananas = [];
   final List<CoffeeDroplet> droplets = [];
   final List<FloatingCallout> callouts = [];
 
@@ -116,16 +117,31 @@ class GameEngine {
     }
   }
 
-  void injectOpponentBanana(double aheadOfX) {
-    obstacles.add(
-      Obstacle(
-        id: 'banana_${elapsedTime.toStringAsFixed(2)}',
-        x: (aheadOfX + 260).clamp(200, level.trackLength - 180),
-        width: 44,
-        height: 16,
-        type: ObstacleType.bananaPeel,
+  void injectOpponentBanana(double aheadOfX, {double? fromX, double? fromY}) {
+    final targetX = (aheadOfX + 320).clamp(200.0, level.trackLength - 180.0);
+    final targetY = level.terrain.heightAt(targetX);
+
+    double startX;
+    if (fromX != null && (fromX - targetX).abs() <= 680) {
+      startX = fromX;
+    } else if (player2 != null && (player2!.x - targetX).abs() <= 680) {
+      startX = player2!.x;
+    } else if (fromX != null && fromX > targetX) {
+      startX = targetX + 360;
+    } else {
+      startX = max(40.0, aheadOfX - 180);
+    }
+    final startY = fromY ?? (level.terrain.heightAt(startX) + 88);
+
+    thrownBananas.add(
+      ThrownBanana(
+        startX: startX,
+        startY: startY,
+        targetX: targetX,
+        targetY: targetY,
       ),
     );
+    callouts.add(FloatingCallout(x: startX, y: startY + 28, text: 'BANANE !'));
   }
 
   void step(double dt) {
@@ -413,6 +429,22 @@ class GameEngine {
     }
     flyingCups.removeWhere((c) => c.y < -20);
 
+    for (final b in thrownBananas) {
+      b.progress += dt / b.duration;
+      if (b.progress >= 1.0) {
+        obstacles.add(
+          Obstacle(
+            id: 'banana_${elapsedTime.toStringAsFixed(2)}_${obstacles.length}',
+            x: b.targetX,
+            width: 44,
+            height: 16,
+            type: ObstacleType.bananaPeel,
+          ),
+        );
+      }
+    }
+    thrownBananas.removeWhere((b) => b.progress >= 1.0);
+
     for (final drop in droplets) {
       drop.vy -= 620 * dt;
       drop.x += drop.vx * dt;
@@ -431,7 +463,9 @@ class GameEngine {
   void _checkWinConditions() {
     if (player1.cupsRemaining <= 0) {
       isGameOver = true;
-      winnerLabel = player2 != null ? 'P2 GAGNE (P1 A TOUT CASSÉ !)' : 'PERDU — PLUS DE TASSES !';
+      winnerLabel = player2 != null
+          ? 'ADVERSAIRE GAGNE (TU AS TOUT CASSÉ !)'
+          : 'PERDU — PLUS DE TASSES !';
       return;
     }
 
@@ -447,8 +481,8 @@ class GameEngine {
       final score1 = player1.score * 10 - player1.finishTime.round();
       final score2 = player2!.score * 10 - player2!.finishTime.round();
       winnerLabel = score1 >= score2
-          ? 'P1 GAGNE ! (+${player1.score} €)'
-          : 'P2 GAGNE ! (${player2!.score} €)';
+          ? 'TU GAGNES ! (+${player1.score} €)'
+          : 'ADVERSAIRE GAGNE ! (${player2!.score} €)';
     }
   }
 }

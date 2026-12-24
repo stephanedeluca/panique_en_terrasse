@@ -175,6 +175,30 @@ class Obstacle {
   });
 }
 
+class ThrownBanana {
+  final double startX;
+  final double startY;
+  final double targetX;
+  final double targetY;
+  double progress;
+  final double duration;
+  final double arcHeight;
+
+  ThrownBanana({
+    required this.startX,
+    required this.startY,
+    required this.targetX,
+    required this.targetY,
+    this.progress = 0.0,
+    this.duration = 0.72,
+    this.arcHeight = 145.0,
+  });
+
+  double get x => startX + (targetX - startX) * progress;
+  double get y =>
+      startY + (targetY - startY) * progress + 4 * arcHeight * progress * (1 - progress);
+}
+
 class LevelConfig {
   final int index;
   final String title;

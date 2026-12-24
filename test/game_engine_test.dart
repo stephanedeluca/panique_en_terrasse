@@ -65,6 +65,11 @@ void main() {
       final beforeCount = engine.obstacles.length;
       engine.injectOpponentBanana(engine.player2!.x);
 
+      expect(engine.thrownBananas.length, equals(1));
+      for (int i = 0; i < 60; i++) {
+        engine.step(0.016);
+      }
+      expect(engine.thrownBananas, isEmpty);
       expect(engine.obstacles.length, equals(beforeCount + 1));
       expect(engine.obstacles.last.type, equals(ObstacleType.bananaPeel));
     });

@@ -78,7 +78,11 @@ class _GameScreenState extends State<GameScreen>
         }
       }
       if (pkt.sendBanana) {
-        _engine.injectOpponentBanana(_engine.player1.x);
+        _engine.injectOpponentBanana(
+          _engine.player1.x,
+          fromX: _engine.player2?.x,
+          fromY: (_engine.player2?.y ?? 0) + 88,
+        );
       }
     });
 
@@ -178,7 +182,11 @@ class _GameScreenState extends State<GameScreen>
         sendBanana: true,
       ));
     } else {
-      _engine.injectOpponentBanana(_engine.player2!.x);
+      _engine.injectOpponentBanana(
+        _engine.player2!.x,
+        fromX: _engine.player1.x,
+        fromY: _engine.player1.y + 88,
+      );
     }
     setState(() => _bananaCooldown = 6);
     _cooldownTimer?.cancel();

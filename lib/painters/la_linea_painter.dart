@@ -114,6 +114,29 @@ class LaLineaPainter extends CustomPainter {
     }
 
     // 6. Objets qui tombent du plateau (modèles identiques à ceux sur le plateau) & gouttes de café
+    for (final b in engine.thrownBananas) {
+      final bx = b.x - cameraX;
+      final by = screenY(b.y);
+      // Traînée discrète montrant d'où vient la banane
+      final trailPaint = Paint()
+        ..color = const Color(0xFFFFD600).withOpacity(0.45)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0
+        ..strokeCap = StrokeCap.round;
+      final prevP = (b.progress - 0.14).clamp(0.0, 1.0);
+      final prevX = b.startX + (b.targetX - b.startX) * prevP - cameraX;
+      final prevY = screenY(
+        b.startY + (b.targetY - b.startY) * prevP + 4 * b.arcHeight * prevP * (1 - prevP),
+      );
+      canvas.drawLine(Offset(prevX, prevY), Offset(bx, by), trailPaint);
+
+      canvas.save();
+      canvas.translate(bx, by);
+      canvas.rotate(b.progress * 12.0);
+      _drawBananaPeel(canvas, const Offset(0, 8), linePaint);
+      canvas.restore();
+    }
+
     for (final cup in engine.flyingCups) {
       final cx = cup.x - cameraX;
       final cy = screenY(cup.y);
@@ -1539,18 +1562,21 @@ class LaLineaPainter extends CustomPainter {
   }) {
     canvas.save();
     canvas.translate(baseCenter.dx, baseCenter.dy);
+    // Forme courbée de croissant doré
     final body = Path()
-      ..moveTo(-30, -4)
-      ..quadraticBezierTo(-20, -28, 0, -30)
-      ..quadraticBezierTo(20, -28, 30, -4)
-      ..quadraticBezierTo(16, 4, 0, 2)
-      ..quadraticBezierTo(-16, 4, -30, -4)
+      ..moveTo(-32, -2)
+      ..quadraticBezierTo(-24, -30, 0, -32)
+      ..quadraticBezierTo(24, -30, 32, -2)
+      ..quadraticBezierTo(22, 3, 14, -4)
+      ..quadraticBezierTo(0, -10, -14, -4)
+      ..quadraticBezierTo(-22, 3, -32, -2)
       ..close();
     canvas.drawPath(body, maskPaint);
+    canvas.drawPath(body, Paint()..color = const Color(0xFFE09F3E));
     canvas.drawPath(body, linePaint);
-    // Plis du croissant
-    canvas.drawLine(const Offset(-10, -26), const Offset(-14, -2), linePaint);
-    canvas.drawLine(const Offset(10, -26), const Offset(14, -2), linePaint);
+    // Plis caractéristiques du croissant
+    canvas.drawLine(const Offset(-11, -28), const Offset(-14, -4), linePaint);
+    canvas.drawLine(const Offset(11, -28), const Offset(14, -4), linePaint);
     canvas.restore();
   }
 
@@ -1607,23 +1633,32 @@ class LaLineaPainter extends CustomPainter {
       ..lineTo(18, 0)
       ..close();
     canvas.drawPath(bottle, maskPaint);
+    // Légère teinte verre vert-bouteille
+    canvas.drawPath(bottle, Paint()..color = const Color(0x3370C1B3));
 
-    // Vin rouge à l'intérieur qui oscille
+    // Vin rouge rubis à l'intérieur qui oscille
     canvas.save();
     canvas.clipPath(bottle);
-    final slosh = tan(relLiquid) * 16.0;
+    final slosh = tan(relLiquid) * 18.0;
     final wine = Path()
-      ..moveTo(-22, -44 - slosh)
-      ..quadraticBezierTo(0, -44 + sin(engine.elapsedTime * 7) * 2.5, 22, -44 + slosh)
+      ..moveTo(-22, -56 - slosh)
+      ..quadraticBezierTo(0, -56 + sin(engine.elapsedTime * 7) * 2.5, 22, -56 + slosh)
       ..lineTo(22, 4)
       ..lineTo(-22, 4)
       ..close();
-    canvas.drawPath(wine, Paint()..color = const Color(0xFF8B1E3F));
+    canvas.drawPath(wine, Paint()..color = const Color(0xFFD62849));
+    // Capsule rouge en haut du goulot
+    canvas.drawRect(
+      const Rect.fromLTWH(-10, -114, 20, 22),
+      Paint()..color = const Color(0xFFD62849),
+    );
     canvas.restore();
 
+    // Étiquette crème sur la bouteille
+    const labelRect = Rect.fromLTWH(-12, -40, 24, 20);
+    canvas.drawRect(labelRect, Paint()..color = const Color(0xFFFDF6E3));
     canvas.drawPath(bottle, linePaint);
-    // Étiquette
-    canvas.drawRect(const Rect.fromLTWH(-12, -42, 24, 22), linePaint);
+    canvas.drawRect(labelRect, linePaint);
     canvas.restore();
   }
 
