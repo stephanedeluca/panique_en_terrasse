@@ -111,8 +111,8 @@ class GameEngine {
         idx++;
       }
       final spacing = level.handicap == WaiterHandicap.foot
-          ? 270 + _rng.nextDouble() * 190
-          : 230 + _rng.nextDouble() * 180;
+          ? 290 + _rng.nextDouble() * 180
+          : 320 + _rng.nextDouble() * 190;
       cursor += spacing;
     }
   }
@@ -237,25 +237,39 @@ class GameEngine {
       onFootstep?.call();
     }
 
-    // 2. Saut & gravité par rapport au relief du sol (terrain.heightAt(w.x))
+    // 2. Saut & gravité avec jump buffer (0.13s) + coyote time (0.09s) pour une réactivité parfaite
     final groundY = level.terrain.heightAt(w.x);
-    if (w.jumpRequested && w.isGrounded) {
-      w.vy = 435;
+    if (w.isGrounded) {
+      w.coyoteTimer = 0.09;
+    } else {
+      w.coyoteTimer = max(0, w.coyoteTimer - dt);
+    }
+
+    if (w.jumpRequested) {
+      w.jumpBufferTimer = 0.13;
+      w.jumpRequested = false;
+    } else {
+      w.jumpBufferTimer = max(0, w.jumpBufferTimer - dt);
+    }
+
+    if (w.jumpBufferTimer > 0 && w.coyoteTimer > 0) {
+      w.vy = 470;
       w.y = groundY + 1;
       w.isGrounded = false;
-      w.trayAngularVel += 0.35;
+      w.jumpBufferTimer = 0;
+      w.coyoteTimer = 0;
+      w.trayAngularVel += 0.28;
       if (isPrimary) onJump?.call();
     }
-    w.jumpRequested = false;
 
     if (!w.isGrounded || w.y > groundY) {
-      w.vy -= 1420 * dt;
+      w.vy -= 1380 * dt;
       w.y += w.vy * dt;
       if (w.y <= groundY) {
         w.y = groundY;
         w.isGrounded = true;
-        if (w.vy < -260) {
-          w.trayAngularVel += (_rng.nextBool() ? 1 : -1) * 0.45;
+        if (w.vy < -280) {
+          w.trayAngularVel += (_rng.nextBool() ? 1 : -1) * 0.36;
         }
         w.vy = 0;
       }
@@ -293,24 +307,27 @@ class GameEngine {
     w.liquidVel += liquidForce * dt;
     w.liquidAngle = (w.liquidAngle + w.liquidVel * dt).clamp(-0.65, 0.65);
 
-    // 4. Collisions obstacles (par rapport au niveau du sol local + altitude des pigeons)
-    for (final obs in obstacles) {
-      if (obs.triggered) continue;
-      final obsGroundY = level.terrain.heightAt(obs.x);
-      final hitX = (w.x - obs.x).abs() < (obs.width * 0.45 + 14);
-      final bool hitY;
-      if (obs.type == ObstacleType.pigeon) {
-        final pigeonY = obsGroundY + obs.dynamicY;
-        hitY = (w.y - pigeonY).abs() < 34;
-      } else {
-        hitY = (w.y - obsGroundY) < obs.height;
-      }
-      if (hitX && hitY) {
-        obs.triggered = true;
-        w.stumbleTimer = 0.65;
-        w.speed *= 0.45;
-        w.trayAngularVel += (_rng.nextBool() ? 1 : -1) * 2.4;
-        _spillCup(w, isPrimary: isPrimary, reason: 'OUPS !');
+    // 4. Collisions obstacles justes (avec grâce brève après un choc pour éviter les doubles coups)
+    if (w.stumbleTimer <= 0) {
+      for (final obs in obstacles) {
+        if (obs.triggered) continue;
+        final obsGroundY = level.terrain.heightAt(obs.x);
+        final hitX = (w.x - obs.x).abs() < (obs.width * 0.34 + 6);
+        final bool hitY;
+        if (obs.type == ObstacleType.pigeon) {
+          final pigeonY = obsGroundY + obs.dynamicY;
+          hitY = (w.y - pigeonY).abs() < 26;
+        } else {
+          hitY = (w.y - obsGroundY) < (obs.height * 0.78);
+        }
+        if (hitX && hitY) {
+          obs.triggered = true;
+          w.stumbleTimer = 0.55;
+          w.speed *= 0.52;
+          w.trayAngularVel += (_rng.nextBool() ? 1 : -1) * 2.1;
+          _spillCup(w, isPrimary: isPrimary, reason: 'OUPS !');
+          break;
+        }
       }
     }
 
@@ -319,14 +336,14 @@ class GameEngine {
       final minThreshold = w.trayItems
           .map((e) => e.stabilityThreshold)
           .reduce((a, b) => a < b ? a : b);
-      if (w.trayAngle.abs() > minThreshold + 0.14) {
+      if (w.trayAngle.abs() > minThreshold + 0.18) {
         w.overloadTimer += dt;
-        if (w.overloadTimer > 0.55) {
+        if (w.overloadTimer > 0.75) {
           w.overloadTimer = 0;
           _spillCup(w, isPrimary: isPrimary, reason: 'CASSÉ !');
         }
       } else {
-        w.overloadTimer = max(0, w.overloadTimer - dt * 1.5);
+        w.overloadTimer = max(0, w.overloadTimer - dt * 1.8);
       }
     }
 

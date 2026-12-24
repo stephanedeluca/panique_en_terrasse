@@ -384,6 +384,8 @@ class WaiterState {
   double panicLevel = 0;
   double stumbleTimer = 0;
   double overloadTimer = 0;
+  double jumpBufferTimer = 0;
+  double coyoteTimer = 0;
   final List<TrayItem> trayItems;
   int get cupsRemaining => trayItems.length;
   int get score => trayItems.fold(0, (sum, item) => sum + item.points);

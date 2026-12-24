@@ -294,7 +294,7 @@ class _WobbleMeter extends StatelessWidget {
   }
 }
 
-class _HoldButton extends StatelessWidget {
+class _HoldButton extends StatefulWidget {
   final IconData icon;
   final String label;
   final VoidCallback onHoldStart;
@@ -308,28 +308,45 @@ class _HoldButton extends StatelessWidget {
   });
 
   @override
+  State<_HoldButton> createState() => _HoldButtonState();
+}
+
+class _HoldButtonState extends State<_HoldButton> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
     return Listener(
-      onPointerDown: (_) => onHoldStart(),
-      onPointerUp: (_) => onHoldEnd(),
-      onPointerCancel: (_) => onHoldEnd(),
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (_) {
+        setState(() => _pressed = true);
+        widget.onHoldStart();
+      },
+      onPointerUp: (_) {
+        setState(() => _pressed = false);
+        widget.onHoldEnd();
+      },
+      onPointerCancel: (_) {
+        setState(() => _pressed = false);
+        widget.onHoldEnd();
+      },
       child: Container(
-        width: 66,
-        height: 58,
+        width: 74,
+        height: 64,
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.14),
+          color: Colors.white.withOpacity(_pressed ? 0.34 : 0.14),
           border: Border.all(color: Colors.white, width: 2.2),
           borderRadius: BorderRadius.circular(14),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: Colors.white, size: 24),
+            Icon(widget.icon, color: Colors.white, size: 26),
             Text(
-              label,
+              widget.label,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 9,
+                fontSize: 10,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -340,7 +357,7 @@ class _HoldButton extends StatelessWidget {
   }
 }
 
-class _TapActionButton extends StatelessWidget {
+class _TapActionButton extends StatefulWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
@@ -354,28 +371,43 @@ class _TapActionButton extends StatelessWidget {
   });
 
   @override
+  State<_TapActionButton> createState() => _TapActionButtonState();
+}
+
+class _TapActionButtonState extends State<_TapActionButton> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: enabled ? onTap : null,
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: widget.enabled
+          ? (_) {
+              setState(() => _pressed = true);
+              widget.onTap();
+            }
+          : null,
+      onPointerUp: (_) => setState(() => _pressed = false),
+      onPointerCancel: (_) => setState(() => _pressed = false),
       child: Opacity(
-        opacity: enabled ? 1.0 : 0.45,
+        opacity: widget.enabled ? 1.0 : 0.45,
         child: Container(
-          width: 68,
-          height: 58,
+          width: 76,
+          height: 64,
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.22),
+            color: Colors.white.withOpacity(_pressed ? 0.40 : 0.22),
             border: Border.all(color: Colors.white, width: 2.4),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: Colors.white, size: 24),
+              Icon(widget.icon, color: Colors.white, size: 26),
               Text(
-                label,
+                widget.label,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 9,
+                  fontSize: 10,
                   fontWeight: FontWeight.w900,
                 ),
               ),

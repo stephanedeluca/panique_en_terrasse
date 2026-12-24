@@ -47,7 +47,7 @@ void main() {
       final initialCups = engine.player1.cupsRemaining;
       engine.player1.trayAngle = 0.7;
 
-      for (int i = 0; i < 45; i++) {
+      for (int i = 0; i < 60; i++) {
         engine.player1.trayAngle = 0.7;
         engine.step(0.016);
       }
