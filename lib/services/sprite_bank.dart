@@ -21,6 +21,7 @@ class SpriteBank {
   late ui.Image w2Full;
   late ui.Image leftCafe;
   late ui.Image rightCafe;
+  late ui.Image parasolCafe;
   late ui.Image puddleSplash;
   late ui.Image flyingCup;
   late List<ui.Image> skateFrames;
@@ -44,6 +45,7 @@ class SpriteBank {
       _load('assets/sprites/w2_full.png'),
       _load('assets/sprites/left_cafe.png'),
       _load('assets/sprites/right_cafe.png'),
+      _load('assets/sprites/parasol_cafe.png'),
       _load('assets/sprites/puddle_splash.png'),
       _load('assets/sprites/flying_cup.png'),
       _load('assets/sprites/skates/skate_0.png'),
@@ -81,12 +83,13 @@ class SpriteBank {
     w2Full = results[10];
     leftCafe = results[11];
     rightCafe = results[12];
-    puddleSplash = results[13];
-    flyingCup = results[14];
-    skateFrames = results.sublist(15, 20);
-    footFrames = results.sublist(20, 25);
-    skateFills = results.sublist(25, 30);
-    footFills = results.sublist(30, 35);
+    parasolCafe = results[13];
+    puddleSplash = results[14];
+    flyingCup = results[15];
+    skateFrames = results.sublist(16, 21);
+    footFrames = results.sublist(21, 26);
+    skateFills = results.sublist(26, 31);
+    footFills = results.sublist(31, 36);
     _loaded = true;
   }
 

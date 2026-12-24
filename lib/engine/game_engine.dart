@@ -38,14 +38,14 @@ class GameEngine {
 
   void _init() {
     player1 = WaiterState(
-      label: 'P1',
+      label: 'TOI',
       handicap: level.handicap,
       initialItems: List<TrayItem>.from(level.initialTrayItems),
     );
 
     if (mode == GameMode.vsBot || mode == GameMode.bluetooth) {
       player2 = WaiterState(
-        label: 'P2',
+        label: 'ADVERSAIRE',
         handicap: level.handicap,
         initialItems: List<TrayItem>.from(level.initialTrayItems),
       );

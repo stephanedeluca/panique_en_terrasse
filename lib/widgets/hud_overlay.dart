@@ -48,7 +48,7 @@ class HudOverlay extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'P1: ${p1.cupsRemaining}/${p1.totalCups} • ${p1.score} €',
+                        'TOI : ${p1.cupsRemaining}/${p1.totalCups} • ${p1.score} €',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 16,
@@ -118,7 +118,7 @@ class HudOverlay extends StatelessWidget {
                         children: [
                           if (p2 != null)
                             Text(
-                              'P2: ${p2.cupsRemaining}/${p2.totalCups} ☕',
+                              'ADVERSAIRE : ${p2.cupsRemaining}/${p2.totalCups} ☕',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 18,

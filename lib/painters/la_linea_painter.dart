@@ -68,7 +68,7 @@ class LaLineaPainter extends CustomPainter {
             screenX: p2ScreenX,
             groundY: screenY(0) - 6,
             scale: 0.36,
-            tag: 'P2',
+            tag: 'ADVERSAIRE',
             lineColor: const Color(0xFF80E5FF).withOpacity(0.85),
           );
         } else {
@@ -81,7 +81,7 @@ class LaLineaPainter extends CustomPainter {
             linePaint: linePaint..color = Colors.white.withOpacity(0.82),
             maskPaint: maskPaint,
             thinPaint: thinLinePaint,
-            tag: 'P2',
+            tag: 'ADVERSAIRE',
           );
           linePaint.color = Colors.white;
         }
@@ -97,7 +97,7 @@ class LaLineaPainter extends CustomPainter {
         screenX: p1ScreenX,
         groundY: screenY(0),
         scale: 0.40,
-        tag: engine.player2 != null ? 'P1' : null,
+        tag: engine.player2 != null ? 'TOI' : null,
       );
     } else {
       _drawWaiter(
@@ -109,7 +109,7 @@ class LaLineaPainter extends CustomPainter {
         linePaint: linePaint,
         maskPaint: maskPaint,
         thinPaint: thinLinePaint,
-        tag: engine.player2 != null ? 'P1' : null,
+        tag: engine.player2 != null ? 'TOI' : null,
       );
     }
 
@@ -227,23 +227,27 @@ class LaLineaPainter extends CustomPainter {
     final maxWorldX = cameraX + size.width + 40;
     groundPath.moveTo(-40, sy(terrain.heightAt(minWorldX)));
 
-    // Table bistrot de départ (comptoir à x = 35) — atténuée en arrière-plan, complète sans bord tronqué
-    final cafeBgLinePaint = Paint()
-      ..color = Colors.white.withOpacity(0.48)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.6
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
+    // Table bistrot de départ (comptoir à x = 35) — atténuée en arrière-plan, complète
+    final cafeBgPaint = Paint()
+      ..filterQuality = FilterQuality.high
+      ..color = Colors.white.withOpacity(0.48);
 
     final startScreenX = 35 - cameraX;
     final startGroundY = sy(terrain.heightAt(35));
-    if (startScreenX > -200 && startScreenX < size.width + 200) {
-      _drawBgCoupleTable(
-        canvas,
-        Offset(startScreenX, startGroundY),
-        cafeBgLinePaint,
-        scale: 1.35,
-      );
+    if (startScreenX > -220 && startScreenX < size.width + 220) {
+      if (SpriteBank.instance.isLoaded) {
+        final img = SpriteBank.instance.leftCafe;
+        const s = 0.175;
+        canvas.save();
+        canvas.translate(startScreenX - img.width * s * 0.5, startGroundY);
+        canvas.scale(s, s);
+        canvas.drawImage(img, Offset(0, -img.height.toDouble()), cafeBgPaint);
+        canvas.restore();
+      } else {
+        _drawBistroTable(
+            canvas, Offset(startScreenX, startGroundY), linePaint, maskPaint,
+            customerFacingRight: true);
+      }
     }
 
     // Parcours du relief (paliers, rampes, escaliers) + obstacles posés sur le sol
@@ -306,28 +310,27 @@ class LaLineaPainter extends CustomPainter {
     }
 
     // Tables de terrasse intermédiaires en profondeur : alignées SUR la ligne du sol (gy), complètes et variées
-    final depthLinePaint = Paint()
-      ..color = Colors.white.withOpacity(0.34)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
+    final depthTablePaint = Paint()
+      ..filterQuality = FilterQuality.high
+      ..color = Colors.white.withOpacity(0.36);
 
     for (int i = 0; i < engine.passingTableXs.length; i++) {
       final tx = engine.passingTableXs[i];
       final sx = tx - cameraX;
-      if (sx > -220 && sx < size.width + 220) {
+      if (sx > -220 && sx < size.width + 220 && SpriteBank.instance.isLoaded) {
         final gy = sy(terrain.heightAt(tx));
-        final variety = i % 4;
-        if (variety == 0) {
-          _drawBgCoupleTable(canvas, Offset(sx, gy), depthLinePaint);
-        } else if (variety == 1) {
-          _drawBgParasolTable(canvas, Offset(sx, gy), depthLinePaint);
-        } else if (variety == 2) {
-          _drawBgEmptyBistroTable(canvas, Offset(sx, gy), depthLinePaint);
-        } else {
-          _drawBgSingleClientTable(canvas, Offset(sx, gy), depthLinePaint);
-        }
+        final variety = i % 3;
+        final img = variety == 0
+            ? SpriteBank.instance.leftCafe
+            : (variety == 1
+                ? SpriteBank.instance.parasolCafe
+                : SpriteBank.instance.rightCafe);
+        const s = 0.115;
+        canvas.save();
+        canvas.translate(sx - img.width * s * 0.5, gy);
+        canvas.scale(s, s);
+        canvas.drawImage(img, Offset(0, -img.height.toDouble()), depthTablePaint);
+        canvas.restore();
       }
     }
 
@@ -335,12 +338,13 @@ class LaLineaPainter extends CustomPainter {
     final finishX = engine.level.trackLength + 85;
     final finishScreenX = finishX - cameraX;
     final finishGroundY = sy(terrain.heightAt(finishX));
-    if (finishScreenX > -200 && finishScreenX < size.width + 200) {
+    if (finishScreenX > -220 && finishScreenX < size.width + 220) {
       if (SpriteBank.instance.isLoaded) {
         final img = SpriteBank.instance.rightCafe;
+        const s = 0.175;
         canvas.save();
-        canvas.translate(finishScreenX, finishGroundY);
-        canvas.scale(0.38, 0.38);
+        canvas.translate(finishScreenX - img.width * s * 0.35, finishGroundY);
+        canvas.scale(s, s);
         canvas.drawImage(
           img,
           Offset(0, -img.height.toDouble()),
