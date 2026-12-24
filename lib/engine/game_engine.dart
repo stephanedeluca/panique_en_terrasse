@@ -10,6 +10,7 @@ class GameEngine {
   WaiterState? player2;
 
   final List<Obstacle> obstacles = [];
+  final List<BonusItem> bonuses = [];
   final List<double> passingTableXs = [];
   final List<FlyingCup> flyingCups = [];
   final List<ThrownBanana> thrownBananas = [];
@@ -20,6 +21,7 @@ class GameEngine {
   double windForce = 0;
   bool isGameOver = false;
   String? winnerLabel;
+  int earnedStars = 0;
 
   // Callbacks pour feedback haptique / audio
   void Function()? onCupLost;
@@ -58,6 +60,10 @@ class GameEngine {
 
   void _generateObstacles() {
     obstacles.clear();
+    bonuses.clear();
+    if (level.scriptedBonusesBuilder != null) {
+      bonuses.addAll(level.scriptedBonusesBuilder!());
+    }
     passingTableXs.clear();
     for (double tx = 1150; tx < level.trackLength - 500; tx += 1150) {
       passingTableXs.add(tx);
@@ -216,13 +222,21 @@ class GameEngine {
     if (w.stumbleTimer > 0) {
       w.stumbleTimer = max(0, w.stumbleTimer - dt);
     }
+    if (w.bonusTurboTimer > 0) {
+      w.bonusTurboTimer = max(0, w.bonusTurboTimer - dt);
+    }
 
     // 1. Vitesse horizontale + effet de pente & inertie (en patins, on glisse loin !)
     final prevSpeed = w.speed;
+    final prevX = w.x;
     final slope = level.terrain.slopeAt(w.x);
     final slopeEffect = -slope * (w.handicap == WaiterHandicap.foot ? 140.0 : 380.0);
+    final effectiveMaxSpeed =
+        w.bonusTurboTimer > 0 ? level.maxSpeed * 1.35 : level.maxSpeed;
 
-    if (w.throttleInput > 0) {
+    if (w.bonusTurboTimer > 0) {
+      w.speed += level.acceleration * 1.25 * dt;
+    } else if (w.throttleInput > 0) {
       w.speed += (level.acceleration * w.throttleInput + slopeEffect) * dt;
     } else if (w.throttleInput < 0) {
       final brakePower = w.handicap == WaiterHandicap.rollerSkates
@@ -233,7 +247,7 @@ class GameEngine {
       w.speed = max(0, w.speed - level.friction * 0.45 * dt + slopeEffect * dt);
     }
 
-    w.speed = w.speed.clamp(0.0, level.maxSpeed);
+    w.speed = w.speed.clamp(0.0, effectiveMaxSpeed);
     w.x += w.speed * dt;
     final prevStrideStep = (w.stridePhase / pi).floor();
     w.stridePhase += (w.speed * 0.032 + 2.2) * dt;
@@ -282,18 +296,23 @@ class GameEngine {
       w.isGrounded = true;
     }
 
-    // 3. Physique du plateau (inertie d'accélération + auto-stabilisation + vent)
+    // 3. Physique du plateau (ou stabilisation auto si Café Turbo actif)
     final accel = (w.speed - prevSpeed) / dt;
-    final inertiaTorque = -accel * 0.0012;
-    final autoStabilize = -6.5 * w.trayAngle;
-    final instability = (w.speed / level.maxSpeed) *
-        (w.handicap == WaiterHandicap.foot ? 0.22 : 0.48) *
-        sin(elapsedTime * 5.2 + (isPrimary ? 0 : 1.7));
+    if (w.bonusTurboTimer > 0) {
+      w.trayAngle *= (1 - 8 * dt).clamp(0.0, 1.0);
+      w.trayAngularVel *= (1 - 8 * dt).clamp(0.0, 1.0);
+    } else {
+      final inertiaTorque = -accel * 0.0012;
+      final autoStabilize = -6.5 * w.trayAngle;
+      final instability = (w.speed / level.maxSpeed) *
+          (w.handicap == WaiterHandicap.foot ? 0.22 : 0.48) *
+          sin(elapsedTime * 5.2 + (isPrimary ? 0 : 1.7));
 
-    w.trayAngularVel += (inertiaTorque + autoStabilize + windForce + instability) * dt;
-    // Amortissement
-    w.trayAngularVel *= (1 - 3.2 * dt).clamp(0.0, 1.0);
-    w.trayAngle += w.trayAngularVel * dt;
+      w.trayAngularVel += (inertiaTorque + autoStabilize + windForce + instability) * dt;
+      // Amortissement
+      w.trayAngularVel *= (1 - 3.2 * dt).clamp(0.0, 1.0);
+      w.trayAngle += w.trayAngularVel * dt;
+    }
 
     // Limite physique (empêche le plateau de rentrer dans le visage à gauche)
     if (w.trayAngle < -0.34) {
@@ -311,26 +330,105 @@ class GameEngine {
     w.liquidVel += liquidForce * dt;
     w.liquidAngle = (w.liquidAngle + w.liquidVel * dt).clamp(-0.65, 0.65);
 
-    // 4. Collisions obstacles justes (avec grâce brève après un choc pour éviter les doubles coups)
-    if (w.stumbleTimer <= 0) {
-      for (final obs in obstacles) {
-        if (obs.triggered) continue;
-        final obsGroundY = level.terrain.heightAt(obs.x);
-        final hitX = (w.x - obs.x).abs() < (obs.width * 0.34 + 6);
-        final bool hitY;
-        if (obs.type == ObstacleType.pigeon) {
-          final pigeonY = obsGroundY + obs.dynamicY;
-          hitY = (w.y - pigeonY).abs() < 26;
-        } else {
-          hitY = (w.y - obsGroundY) < (obs.height * 0.78);
-        }
-        if (hitX && hitY) {
+    // 4. Collisions obstacles, éléments spéciaux (auvents / tapis turbo) & combo OLÉ !
+    for (final obs in obstacles) {
+      if (obs.triggered) continue;
+      final obsGroundY = level.terrain.heightAt(obs.x);
+      final hitX = (w.x - obs.x).abs() < (obs.width * 0.34 + 6);
+
+      if (obs.type == ObstacleType.awningBounce) {
+        if (hitX && (w.y - obsGroundY) < 34 && w.vy <= 120) {
           obs.triggered = true;
-          w.stumbleTimer = 0.55;
-          w.speed *= 0.52;
-          w.trayAngularVel += (_rng.nextBool() ? 1 : -1) * 2.1;
-          _spillCup(w, isPrimary: isPrimary, reason: 'OUPS !');
+          w.vy = 640;
+          w.y = obsGroundY + 4;
+          w.isGrounded = false;
+          if (isPrimary) {
+            onJump?.call();
+            callouts.add(FloatingCallout(x: w.x, y: w.y + 95, text: 'BOING !'));
+          }
+        }
+        continue;
+      }
+
+      if (obs.type == ObstacleType.speedStrip) {
+        if (hitX && (w.y - obsGroundY) < 18) {
+          obs.triggered = true;
+          w.speed = min(level.maxSpeed * 1.28, w.speed + 160);
+          if (isPrimary) {
+            callouts.add(FloatingCallout(x: w.x, y: w.y + 90, text: 'TURBO !'));
+          }
+        }
+        continue;
+      }
+
+      // Bonus OLÉ ! si le joueur saute proprement par-dessus un obstacle au sol
+      if (isPrimary &&
+          prevX < obs.x &&
+          w.x >= obs.x &&
+          !w.isGrounded &&
+          obs.type != ObstacleType.pigeon) {
+        w.nearMissCombo++;
+        w.bonusTips += 3;
+        callouts.add(FloatingCallout(
+          x: w.x,
+          y: w.y + 92,
+          text: w.nearMissCombo > 1 ? 'OLÉ ×${w.nearMissCombo} ! +3 €' : 'OLÉ ! +3 €',
+        ));
+      }
+
+      if (w.stumbleTimer > 0) continue;
+
+      final bool hitY;
+      if (obs.type == ObstacleType.pigeon) {
+        final pigeonY = obsGroundY + obs.dynamicY;
+        hitY = (w.y - pigeonY).abs() < 26;
+      } else {
+        hitY = (w.y - obsGroundY) < (obs.height * 0.78);
+      }
+
+      if (hitX && hitY) {
+        obs.triggered = true;
+        if (w.hasShield) {
+          w.hasShield = false;
+          if (isPrimary) {
+            callouts.add(FloatingCallout(x: w.x, y: w.y + 95, text: 'CLOCHE !'));
+          }
           break;
+        }
+        if (w.bonusTurboTimer > 0 && obs.type == ObstacleType.puddle) {
+          // Le Café Turbo survole les flaques !
+          break;
+        }
+        w.nearMissCombo = 0;
+        w.stumbleTimer = 0.55;
+        w.speed *= 0.52;
+        w.trayAngularVel += (_rng.nextBool() ? 1 : -1) * 2.1;
+        _spillCup(w, isPrimary: isPrimary, reason: 'OUPS !');
+        break;
+      }
+    }
+
+    // 4b. Bonus & pourboires à ramasser
+    if (isPrimary) {
+      for (final b in bonuses) {
+        if (b.collected) continue;
+        final by = level.terrain.heightAt(b.x) + b.yOffset;
+        if ((w.x - b.x).abs() < 38 && (w.y + 42 - by).abs() < 52) {
+          b.collected = true;
+          switch (b.type) {
+            case BonusType.espressoTurbo:
+              w.bonusTurboTimer = 3.5;
+              callouts.add(FloatingCallout(x: w.x, y: w.y + 95, text: 'CAFÉ TURBO !'));
+              break;
+            case BonusType.clocheShield:
+              w.hasShield = true;
+              callouts.add(FloatingCallout(x: w.x, y: w.y + 95, text: 'CLOCHE !'));
+              break;
+            case BonusType.tipCoin:
+              w.bonusTips += 10;
+              callouts.add(FloatingCallout(x: w.x, y: w.y + 95, text: '+10 € !'));
+              break;
+          }
         }
       }
     }
@@ -492,13 +590,25 @@ class GameEngine {
 
     if (mode == GameMode.solo && player1.finished) {
       isGameOver = true;
-      winnerLabel =
-          'SERVICE PAYÉ : +${player1.score} € (${player1.cupsRemaining}/${player1.totalCups} livrés)';
+      final zeroCasse = player1.cupsRemaining == player1.totalCups;
+      if (zeroCasse) {
+        player1.bonusTips += player1.score; // Bonus ZÉRO CASSE ×2 !
+      }
+      earnedStars = zeroCasse
+          ? (elapsedTime <= level.goldTimeSeconds ? 3 : 2)
+          : 1;
+      winnerLabel = zeroCasse
+          ? 'ZÉRO CASSE ×2 : +${player1.score} € !'
+          : 'SERVICE PAYÉ : +${player1.score} € (${player1.cupsRemaining}/${player1.totalCups} livrés)';
       return;
     }
 
     if (player2 != null && player1.finished && player2!.finished) {
       isGameOver = true;
+      final zeroCasse = player1.cupsRemaining == player1.totalCups;
+      earnedStars = zeroCasse
+          ? (elapsedTime <= level.goldTimeSeconds ? 3 : 2)
+          : (player1.cupsRemaining > 0 ? 1 : 0);
       final score1 = player1.score * 10 - player1.finishTime.round();
       final score2 = player2!.score * 10 - player2!.finishTime.round();
       winnerLabel = score1 >= score2

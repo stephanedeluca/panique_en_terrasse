@@ -75,9 +75,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: List.generate(LevelConfig.levels.length, (i) {
                         final cfg = LevelConfig.levels[i];
                         final selected = i == _selectedLevelIndex;
+                        final stars = PrefsService.instance.starsForLevel(cfg.index);
+                        final starText = stars > 0 ? ' ${'★' * stars}' : '';
                         return ChoiceChip(
                           label: Text(
-                            '${cfg.index}. ${_handicapLabel(cfg.handicap)}',
+                            '${cfg.index}. ${_handicapLabel(cfg.handicap)}$starText',
                             style: TextStyle(
                               color: selected ? cfg.backgroundColor : Colors.white,
                               fontWeight: FontWeight.w800,

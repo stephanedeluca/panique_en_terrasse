@@ -166,6 +166,9 @@ class _GameScreenState extends State<GameScreen>
     setState(() {
       _engine.step(dt);
     });
+    if (_engine.isGameOver && _engine.earnedStars > 0) {
+      PrefsService.instance.saveLevelStars(_engine.level.index, _engine.earnedStars);
+    }
   }
 
   void _triggerBanana() {
@@ -362,6 +365,7 @@ class _GameScreenState extends State<GameScreen>
             if (_paused || _engine.isGameOver)
               _EndOrPauseOverlay(
                 isGameOver: _engine.isGameOver,
+                stars: _engine.earnedStars,
                 title: _engine.isGameOver
                     ? (_engine.winnerLabel ?? 'TERMINÉ !')
                     : 'PAUSE',
@@ -388,6 +392,7 @@ class _GameScreenState extends State<GameScreen>
 
 class _EndOrPauseOverlay extends StatelessWidget {
   final bool isGameOver;
+  final int stars;
   final String title;
   final Color bgColor;
   final bool hasNextLevel;
@@ -398,6 +403,7 @@ class _EndOrPauseOverlay extends StatelessWidget {
 
   const _EndOrPauseOverlay({
     required this.isGameOver,
+    this.stars = 0,
     required this.title,
     required this.bgColor,
     required this.hasNextLevel,
@@ -422,6 +428,23 @@ class _EndOrPauseOverlay extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (isGameOver && stars > 0) ...[
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: List.generate(3, (i) {
+                    final filled = i < stars;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Icon(
+                        filled ? Icons.star_rounded : Icons.star_outline_rounded,
+                        color: filled ? const Color(0xFFFFD600) : Colors.white38,
+                        size: 38,
+                      ),
+                    );
+                  }),
+                ),
+                const SizedBox(height: 10),
+              ],
               Text(
                 title,
                 textAlign: TextAlign.center,

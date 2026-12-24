@@ -61,6 +61,41 @@ class HudOverlay extends StatelessWidget {
                         angle: p1.trayAngle,
                         isDanger: p1.isDanger,
                       ),
+                      if (p1.hasShield || p1.bonusTurboTimer > 0) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (p1.hasShield)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF90E0EF).withOpacity(0.28),
+                                  border: Border.all(color: const Color(0xFF90E0EF), width: 1.2),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: const Text(
+                                  'CLOCHE',
+                                  style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900),
+                                ),
+                              ),
+                            if (p1.hasShield && p1.bonusTurboTimer > 0) const SizedBox(width: 6),
+                            if (p1.bonusTurboTimer > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFD600).withOpacity(0.28),
+                                  border: Border.all(color: const Color(0xFFFFD600), width: 1.2),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  'TURBO ${p1.bonusTurboTimer.toStringAsFixed(1)}s',
+                                  style: const TextStyle(color: Color(0xFFFFD600), fontSize: 9, fontWeight: FontWeight.w900),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),

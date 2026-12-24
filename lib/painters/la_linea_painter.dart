@@ -304,7 +304,9 @@ class LaLineaPainter extends CustomPainter {
           // Le pigeon est dessiné indépendamment de la ligne de sol (au sol ou en vol)
           break;
         case ObstacleType.bananaPeel:
-          // Dessinée séparément en jaune vif sur le sol
+        case ObstacleType.awningBounce:
+        case ObstacleType.speedStrip:
+          // Dessinés séparément sur le sol
           break;
       }
     }
@@ -384,7 +386,7 @@ class LaLineaPainter extends CustomPainter {
     groundPath.lineTo(size.width + 40, sy(terrain.heightAt(maxWorldX)));
     canvas.drawPath(groundPath, linePaint);
 
-    // Pigeons & Peaux de banane (indépendants de la ligne de sol, visibles sur paliers, rampes et escaliers)
+    // Pigeons, Peaux de banane, Auvents rebondissants, Tapis turbo & Bonus
     for (final obs in visibleObs) {
       final sx = obs.x - cameraX;
       if (obs.type == ObstacleType.pigeon) {
@@ -393,7 +395,132 @@ class LaLineaPainter extends CustomPainter {
       } else if (obs.type == ObstacleType.bananaPeel && !obs.triggered) {
         final by = sy(terrain.heightAt(obs.x));
         _drawBananaPeel(canvas, Offset(sx, by), linePaint);
+      } else if (obs.type == ObstacleType.awningBounce) {
+        final ay = sy(terrain.heightAt(obs.x));
+        _drawAwningBounce(canvas, Offset(sx, ay), linePaint, maskPaint, obs.triggered);
+      } else if (obs.type == ObstacleType.speedStrip) {
+        final ty = sy(terrain.heightAt(obs.x));
+        _drawSpeedStrip(canvas, Offset(sx, ty));
       }
+    }
+
+    for (final b in engine.bonuses) {
+      if (b.collected) continue;
+      final bx = b.x - cameraX;
+      if (bx > -80 && bx < size.width + 80) {
+        final bob = sin(engine.elapsedTime * 5.0 + b.x * 0.03) * 5.0;
+        final by = sy(terrain.heightAt(b.x) + b.yOffset) + bob;
+        _drawBonusItem(canvas, Offset(bx, by), b.type, linePaint, maskPaint);
+      }
+    }
+  }
+
+  void _drawAwningBounce(
+    Canvas canvas,
+    Offset pos,
+    Paint linePaint,
+    Paint maskPaint,
+    bool triggered,
+  ) {
+    final bounceOffset = triggered ? 4.0 : 0.0;
+    final topY = pos.dy - 22 + bounceOffset;
+    final awning = Path()
+      ..moveTo(pos.dx - 44, pos.dy - 2)
+      ..quadraticBezierTo(pos.dx, topY - 12, pos.dx + 44, pos.dy - 2)
+      ..close();
+    canvas.drawPath(awning, Paint()..color = const Color(0xFFFF6B35));
+    canvas.drawPath(awning, linePaint);
+    // Rayures blanches sur l'auvent
+    for (final dx in [-22.0, 0.0, 22.0]) {
+      canvas.drawLine(
+        Offset(pos.dx + dx, pos.dy - 3),
+        Offset(pos.dx + dx * 0.75, topY + 2),
+        linePaint,
+      );
+    }
+  }
+
+  void _drawSpeedStrip(Canvas canvas, Offset pos) {
+    final chevronPaint = Paint()
+      ..color = const Color(0xFF00F5D4)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final phase = (engine.elapsedTime * 6.0) % 1.0;
+    for (int i = -2; i <= 2; i++) {
+      final cx = pos.dx + i * 20 + phase * 10;
+      final cy = pos.dy - 10;
+      final p = Path()
+        ..moveTo(cx - 7, cy - 6)
+        ..lineTo(cx + 3, cy)
+        ..lineTo(cx - 7, cy + 6);
+      canvas.drawPath(p, chevronPaint);
+    }
+  }
+
+  void _drawBonusItem(
+    Canvas canvas,
+    Offset pos,
+    BonusType type,
+    Paint linePaint,
+    Paint maskPaint,
+  ) {
+    final goldPaint = Paint()..color = const Color(0xFFFFD600);
+    final haloPaint = Paint()
+      ..color = const Color(0xFFFFD600).withOpacity(0.28)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2;
+    canvas.drawCircle(pos, 22, haloPaint);
+
+    switch (type) {
+      case BonusType.tipCoin:
+        canvas.drawCircle(pos, 15, goldPaint);
+        canvas.drawCircle(pos, 15, linePaint);
+        final tp = TextPainter(
+          text: const TextSpan(
+            text: '€',
+            style: TextStyle(
+              color: Color(0xFF003285),
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas, Offset(pos.dx - tp.width / 2, pos.dy - tp.height / 2));
+        break;
+      case BonusType.espressoTurbo:
+        final cup = Path()
+          ..moveTo(pos.dx - 11, pos.dy - 4)
+          ..lineTo(pos.dx + 11, pos.dy - 4)
+          ..quadraticBezierTo(pos.dx + 9, pos.dy + 12, pos.dx, pos.dy + 12)
+          ..quadraticBezierTo(pos.dx - 9, pos.dy + 12, pos.dx - 11, pos.dy - 4)
+          ..close();
+        canvas.drawPath(cup, Paint()..color = const Color(0xFFFF9F1C));
+        canvas.drawPath(cup, linePaint);
+        // Éclair turbo au-dessus
+        final bolt = Path()
+          ..moveTo(pos.dx + 2, pos.dy - 19)
+          ..lineTo(pos.dx - 4, pos.dy - 11)
+          ..lineTo(pos.dx + 1, pos.dy - 11)
+          ..lineTo(pos.dx - 3, pos.dy - 5);
+        canvas.drawPath(bolt, Paint()
+          ..color = const Color(0xFFFFD600)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.6
+          ..strokeCap = StrokeCap.round);
+        break;
+      case BonusType.clocheShield:
+        final dome = Path()
+          ..moveTo(pos.dx - 16, pos.dy + 8)
+          ..arcToPoint(Offset(pos.dx + 16, pos.dy + 8),
+              radius: const Radius.circular(16))
+          ..close();
+        canvas.drawPath(dome, Paint()..color = const Color(0xFF90E0EF));
+        canvas.drawPath(dome, linePaint);
+        canvas.drawCircle(Offset(pos.dx, pos.dy - 11), 3.5, linePaint);
+        break;
     }
   }
 

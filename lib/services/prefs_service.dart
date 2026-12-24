@@ -9,6 +9,9 @@ class PrefsService {
   bool muted = false;
   int selectedLevelIndex = 0;
   int totalMoney = 0;
+  final Map<int, int> levelStars = {};
+
+  int starsForLevel(int levelIndex) => levelStars[levelIndex] ?? 0;
 
   Future<void> load() async {
     try {
@@ -18,9 +21,22 @@ class PrefsService {
       if (savedLevel != null) selectedLevelIndex = savedLevel;
       final savedMoney = await _channel.invokeMethod<int>('getInt', {'key': 'totalMoney'});
       if (savedMoney != null) totalMoney = savedMoney;
+      for (int i = 1; i <= 6; i++) {
+        final s = await _channel.invokeMethod<int>('getInt', {'key': 'stars_lvl_$i'});
+        if (s != null) levelStars[i] = s;
+      }
     } catch (_) {
       // Ignorer en environnement de test unitaire
     }
+  }
+
+  Future<void> saveLevelStars(int levelIndex, int stars) async {
+    final prev = levelStars[levelIndex] ?? 0;
+    if (stars <= prev) return;
+    levelStars[levelIndex] = stars;
+    try {
+      await _channel.invokeMethod('setInt', {'key': 'stars_lvl_$levelIndex', 'value': stars});
+    } catch (_) {}
   }
 
   Future<void> addMoney(int amount) async {

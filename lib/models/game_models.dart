@@ -17,6 +17,30 @@ enum ObstacleType {
   dog,
   pigeon,
   bananaPeel,
+  awningBounce,
+  speedStrip,
+}
+
+enum BonusType {
+  espressoTurbo,
+  clocheShield,
+  tipCoin,
+}
+
+class BonusItem {
+  final String id;
+  final double x;
+  final double yOffset; // hauteur au-dessus du sol local
+  final BonusType type;
+  bool collected;
+
+  BonusItem({
+    required this.id,
+    required this.x,
+    required this.yOffset,
+    required this.type,
+    this.collected = false,
+  });
 }
 
 enum PigeonBehavior {
@@ -212,7 +236,9 @@ class LevelConfig {
   final double windStrength;
   final List<TrayItem> initialTrayItems;
   final TerrainProfile terrain;
+  final double goldTimeSeconds;
   final List<Obstacle> Function()? scriptedObstaclesBuilder;
+  final List<BonusItem> Function()? scriptedBonusesBuilder;
   int get totalCups => initialTrayItems.length;
 
   const LevelConfig({
@@ -228,7 +254,9 @@ class LevelConfig {
     required this.windStrength,
     required this.initialTrayItems,
     required this.terrain,
+    this.goldTimeSeconds = 18.0,
     this.scriptedObstaclesBuilder,
+    this.scriptedBonusesBuilder,
   });
 
   static List<Obstacle> _lvl1Obstacles() => [
@@ -245,10 +273,11 @@ class LevelConfig {
       ];
 
   static List<Obstacle> _lvl2Obstacles() => [
-        // Acte 1 : Mise en jambe en patins avant l'escalier
+        // Acte 1 : Mise en jambe en patins + tapis accélérateur
         Obstacle(id: 'l2_1', x: 510, width: 72, height: 10, type: ObstacleType.puddle),
-        // Acte 2 : Palier haut puis grande descente rapide
+        // Acte 2 : Palier haut puis grande descente rapide avec tapis turbo !
         Obstacle(id: 'l2_2', x: 1120, width: 58, height: 34, type: ObstacleType.dog),
+        Obstacle(id: 'l2_s1', x: 1620, width: 110, height: 8, type: ObstacleType.speedStrip),
         Obstacle(id: 'l2_3', x: 2460, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.flying, dynamicY: 142),
         Obstacle(id: 'l2_4', x: 2720, width: 74, height: 10, type: ObstacleType.puddle),
         // Acte 3 : Remontée & finition
@@ -258,26 +287,57 @@ class LevelConfig {
       ];
 
   static List<Obstacle> _lvl3Obstacles() => [
-        // Pump-track en patins : vagues + pigeons synchronisés
+        // Toits & Auvents : auvents rebondissants pour voler au-dessus des séries !
         Obstacle(id: 'l3_1', x: 520, width: 72, height: 10, type: ObstacleType.puddle),
-        Obstacle(id: 'l3_2', x: 1180, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.takingOff),
-        Obstacle(id: 'l3_3', x: 1620, width: 58, height: 34, type: ObstacleType.dog),
+        Obstacle(id: 'l3_a1', x: 1120, width: 88, height: 22, type: ObstacleType.awningBounce),
+        Obstacle(id: 'l3_2', x: 1320, width: 58, height: 34, type: ObstacleType.dog),
+        Obstacle(id: 'l3_3', x: 1660, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.takingOff),
         Obstacle(id: 'l3_4', x: 2380, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.flying, dynamicY: 142),
-        Obstacle(id: 'l3_5', x: 2740, width: 74, height: 10, type: ObstacleType.puddle),
-        Obstacle(id: 'l3_6', x: 3420, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.ground),
+        Obstacle(id: 'l3_a2', x: 2660, width: 88, height: 22, type: ObstacleType.awningBounce),
+        Obstacle(id: 'l3_5', x: 2820, width: 74, height: 10, type: ObstacleType.puddle),
+        Obstacle(id: 'l3_6', x: 3440, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.ground),
         Obstacle(id: 'l3_7', x: 3820, width: 58, height: 34, type: ObstacleType.dog),
         Obstacle(id: 'l3_8', x: 4560, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.landing, dynamicY: 145),
       ];
 
   static List<Obstacle> _lvl4Obstacles() => [
-        // Tempête & rafales : rythme exigeant mais juste
+        // Tempête & rafales : tapis turbo + auvent + bourrasques
         Obstacle(id: 'l4_1', x: 500, width: 72, height: 10, type: ObstacleType.puddle),
         Obstacle(id: 'l4_2', x: 1200, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.flying, dynamicY: 142),
+        Obstacle(id: 'l4_s1', x: 2050, width: 110, height: 8, type: ObstacleType.speedStrip),
         Obstacle(id: 'l4_3', x: 2560, width: 58, height: 34, type: ObstacleType.dog),
-        Obstacle(id: 'l4_4', x: 2900, width: 74, height: 10, type: ObstacleType.puddle),
+        Obstacle(id: 'l4_a1', x: 2820, width: 88, height: 22, type: ObstacleType.awningBounce),
+        Obstacle(id: 'l4_4', x: 2960, width: 74, height: 10, type: ObstacleType.puddle),
         Obstacle(id: 'l4_5', x: 3560, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.takingOff),
         Obstacle(id: 'l4_6', x: 3920, width: 58, height: 34, type: ObstacleType.dog),
         Obstacle(id: 'l4_7', x: 4720, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.flying, dynamicY: 142),
+      ];
+
+  static List<BonusItem> _lvl1Bonuses() => [
+        BonusItem(id: 'b1_1', x: 500, yOffset: 92, type: BonusType.tipCoin),
+        BonusItem(id: 'b1_2', x: 1580, yOffset: 42, type: BonusType.espressoTurbo),
+        BonusItem(id: 'b1_3', x: 2900, yOffset: 95, type: BonusType.tipCoin),
+      ];
+
+  static List<BonusItem> _lvl2Bonuses() => [
+        BonusItem(id: 'b2_1', x: 1120, yOffset: 98, type: BonusType.tipCoin),
+        BonusItem(id: 'b2_2', x: 2020, yOffset: 46, type: BonusType.clocheShield),
+        BonusItem(id: 'b2_3', x: 3780, yOffset: 52, type: BonusType.espressoTurbo),
+        BonusItem(id: 'b2_4', x: 4540, yOffset: 92, type: BonusType.tipCoin),
+      ];
+
+  static List<BonusItem> _lvl3Bonuses() => [
+        BonusItem(id: 'b3_1', x: 1290, yOffset: 132, type: BonusType.tipCoin),
+        BonusItem(id: 'b3_2', x: 2100, yOffset: 44, type: BonusType.espressoTurbo),
+        BonusItem(id: 'b3_3', x: 2800, yOffset: 136, type: BonusType.tipCoin),
+        BonusItem(id: 'b3_4', x: 3620, yOffset: 46, type: BonusType.clocheShield),
+      ];
+
+  static List<BonusItem> _lvl4Bonuses() => [
+        BonusItem(id: 'b4_1', x: 1260, yOffset: 44, type: BonusType.clocheShield),
+        BonusItem(id: 'b4_2', x: 2560, yOffset: 98, type: BonusType.tipCoin),
+        BonusItem(id: 'b4_3', x: 2950, yOffset: 136, type: BonusType.tipCoin),
+        BonusItem(id: 'b4_4', x: 3740, yOffset: 46, type: BonusType.espressoTurbo),
       ];
 
   static const List<LevelConfig> levels = [
@@ -306,7 +366,9 @@ class LevelConfig {
         TerrainSegment(startX: 3000, endX: 3260, startY: 0, endY: 32, kind: TerrainSegmentKind.ramp),
         TerrainSegment(startX: 3260, endX: 3600, startY: 32, endY: 32, kind: TerrainSegmentKind.flat),
       ]),
+      goldTimeSeconds: 13.5,
       scriptedObstaclesBuilder: _lvl1Obstacles,
+      scriptedBonusesBuilder: _lvl1Bonuses,
     ),
     LevelConfig(
       index: 2,
@@ -335,12 +397,14 @@ class LevelConfig {
         TerrainSegment(startX: 4120, endX: 4420, startY: 60, endY: 0, kind: TerrainSegmentKind.stairs, steps: 3),
         TerrainSegment(startX: 4420, endX: 5000, startY: 0, endY: 0, kind: TerrainSegmentKind.flat),
       ]),
+      goldTimeSeconds: 14.5,
       scriptedObstaclesBuilder: _lvl2Obstacles,
+      scriptedBonusesBuilder: _lvl2Bonuses,
     ),
     LevelConfig(
       index: 3,
-      title: 'NIVEAU 3 : VAGUES DES QUAIS',
-      subtitle: 'Patins à roulettes — Vagues rythmées & 4 commandes',
+      title: 'NIVEAU 3 : TOITS & AUVENTS',
+      subtitle: 'Patins + Auvents rebondissants & pourboires aériens',
       backgroundColor: Color(0xFF0A2463),
       handicap: WaiterHandicap.rollerSkates,
       trackLength: 5000,
@@ -366,7 +430,9 @@ class LevelConfig {
         TerrainSegment(startX: 4000, endX: 4400, startY: 54, endY: 0, kind: TerrainSegmentKind.ramp),
         TerrainSegment(startX: 4400, endX: 5200, startY: 0, endY: 0, kind: TerrainSegmentKind.flat),
       ]),
+      goldTimeSeconds: 15.0,
       scriptedObstaclesBuilder: _lvl3Obstacles,
+      scriptedBonusesBuilder: _lvl3Bonuses,
     ),
     LevelConfig(
       index: 4,
@@ -397,7 +463,9 @@ class LevelConfig {
         TerrainSegment(startX: 4060, endX: 4540, startY: 44, endY: 110, kind: TerrainSegmentKind.ramp),
         TerrainSegment(startX: 4540, endX: 5400, startY: 110, endY: 110, kind: TerrainSegmentKind.flat),
       ]),
+      goldTimeSeconds: 15.5,
       scriptedObstaclesBuilder: _lvl4Obstacles,
+      scriptedBonusesBuilder: _lvl4Bonuses,
     ),
   ];
 }
@@ -471,9 +539,13 @@ class WaiterState {
   double overloadTimer = 0;
   double jumpBufferTimer = 0;
   double coyoteTimer = 0;
+  double bonusTurboTimer = 0;
+  bool hasShield = false;
+  int bonusTips = 0;
+  int nearMissCombo = 0;
   final List<TrayItem> trayItems;
   int get cupsRemaining => trayItems.length;
-  int get score => trayItems.fold(0, (sum, item) => sum + item.points);
+  int get score => trayItems.fold(0, (sum, item) => sum + item.points) + bonusTips;
   final int totalCups;
   bool finished = false;
   double finishTime = 0;
