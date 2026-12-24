@@ -12,6 +12,7 @@ class HudOverlay extends StatelessWidget {
   final VoidCallback onJump;
   final VoidCallback? onSendBanana;
   final int bananaCooldownSeconds;
+  final String sabotageLabel;
 
   const HudOverlay({
     super.key,
@@ -24,6 +25,7 @@ class HudOverlay extends StatelessWidget {
     required this.onJump,
     this.onSendBanana,
     this.bananaCooldownSeconds = 0,
+    this.sabotageLabel = 'BANANE',
   });
 
   @override
@@ -61,7 +63,7 @@ class HudOverlay extends StatelessWidget {
                         angle: p1.trayAngle,
                         isDanger: p1.isDanger,
                       ),
-                      if (p1.hasShield || p1.bonusTurboTimer > 0) ...[
+                      if (p1.hasShield || p1.bonusTurboTimer > 0 || p1.bonusMagnetTimer > 0) ...[
                         const SizedBox(height: 4),
                         Row(
                           mainAxisSize: MainAxisSize.min,
@@ -79,7 +81,8 @@ class HudOverlay extends StatelessWidget {
                                   style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900),
                                 ),
                               ),
-                            if (p1.hasShield && p1.bonusTurboTimer > 0) const SizedBox(width: 6),
+                            if (p1.hasShield && (p1.bonusTurboTimer > 0 || p1.bonusMagnetTimer > 0))
+                              const SizedBox(width: 6),
                             if (p1.bonusTurboTimer > 0)
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -91,6 +94,21 @@ class HudOverlay extends StatelessWidget {
                                 child: Text(
                                   'TURBO ${p1.bonusTurboTimer.toStringAsFixed(1)}s',
                                   style: const TextStyle(color: Color(0xFFFFD600), fontSize: 9, fontWeight: FontWeight.w900),
+                                ),
+                              ),
+                            if (p1.bonusTurboTimer > 0 && p1.bonusMagnetTimer > 0)
+                              const SizedBox(width: 6),
+                            if (p1.bonusMagnetTimer > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFF4D6D).withOpacity(0.28),
+                                  border: Border.all(color: const Color(0xFFFF4D6D), width: 1.2),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  'AIMANT ${p1.bonusMagnetTimer.toStringAsFixed(1)}s',
+                                  style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900),
                                 ),
                               ),
                           ],
@@ -255,7 +273,7 @@ class HudOverlay extends StatelessWidget {
                     if (onSendBanana != null) ...[
                       _TapActionButton(
                         icon: Icons.warning_amber_rounded,
-                        label: bananaCooldownSeconds > 0 ? '${bananaCooldownSeconds}s' : 'BANANE',
+                        label: bananaCooldownSeconds > 0 ? '${bananaCooldownSeconds}s' : sabotageLabel,
                         enabled: bananaCooldownSeconds == 0,
                         onTap: onSendBanana!,
                       ),

@@ -11,16 +11,23 @@ import '../services/sprite_bank.dart';
 /// - Personnages agrandis pour le mode paysage, sans main ni crayon
 class LaLineaPainter extends CustomPainter {
   final GameEngine engine;
+  final bool hasBeret;
 
-  LaLineaPainter({required this.engine});
+  LaLineaPainter({required this.engine, this.hasBeret = false});
 
   @override
   void paint(Canvas canvas, Size size) {
     final bgColor = engine.level.backgroundColor;
 
-    // 1. Fond uni plat style La Linea
+    // 1. Fond uni plat style La Linea (+ éclairs ponctuels au Niveau 5 nocturne)
     final bgPaint = Paint()..color = bgColor;
     canvas.drawRect(Offset.zero & size, bgPaint);
+    if (engine.level.index == 5 && sin(engine.elapsedTime * 1.9) > 0.965) {
+      canvas.drawRect(
+        Offset.zero & size,
+        Paint()..color = Colors.white.withOpacity(0.16),
+      );
+    }
 
     // Pinceaux principaux
     final linePaint = Paint()
@@ -114,6 +121,14 @@ class LaLineaPainter extends CustomPainter {
     }
 
     // 6. Objets qui tombent du plateau (modèles identiques à ceux sur le plateau) & gouttes de café
+    if (hasBeret) {
+      _drawWaiterBeret(
+        canvas,
+        Offset(p1ScreenX + 2, screenY(engine.player1.y) - 134),
+        linePaint,
+        maskPaint,
+      );
+    }
     for (final b in engine.thrownBananas) {
       final bx = b.x - cameraX;
       final by = screenY(b.y);
@@ -307,6 +322,12 @@ class LaLineaPainter extends CustomPainter {
         case ObstacleType.awningBounce:
         case ObstacleType.speedStrip:
           // Dessinés séparément sur le sol
+          break;
+        case ObstacleType.gap:
+          groundPath.lineTo(sx - obs.width / 2, gy);
+          groundPath.lineTo(sx - obs.width / 2, gy + 70);
+          groundPath.moveTo(sx + obs.width / 2, gy + 70);
+          groundPath.lineTo(sx + obs.width / 2, gy);
           break;
       }
     }
@@ -521,7 +542,45 @@ class LaLineaPainter extends CustomPainter {
         canvas.drawPath(dome, linePaint);
         canvas.drawCircle(Offset(pos.dx, pos.dy - 11), 3.5, linePaint);
         break;
+      case BonusType.trayMagnet:
+        final mag = Path()
+          ..moveTo(pos.dx - 10, pos.dy + 10)
+          ..lineTo(pos.dx - 10, pos.dy - 4)
+          ..arcToPoint(Offset(pos.dx + 10, pos.dy - 4),
+              radius: const Radius.circular(10))
+          ..lineTo(pos.dx + 10, pos.dy + 10);
+        canvas.drawPath(
+          mag,
+          Paint()
+            ..color = const Color(0xFFFF4D6D)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 6.0
+            ..strokeCap = StrokeCap.round,
+        );
+        canvas.drawPath(mag, linePaint);
+        break;
+      case BonusType.spareCup:
+        canvas.drawCircle(pos, 15, Paint()..color = const Color(0xFF06D6A0));
+        canvas.drawCircle(pos, 15, linePaint);
+        canvas.drawLine(Offset(pos.dx - 7, pos.dy), Offset(pos.dx + 7, pos.dy), linePaint);
+        canvas.drawLine(Offset(pos.dx, pos.dy - 7), Offset(pos.dx, pos.dy + 7), linePaint);
+        break;
     }
+  }
+
+  void _drawWaiterBeret(Canvas canvas, Offset pos, Paint linePaint, Paint maskPaint) {
+    final beret = Path()
+      ..moveTo(pos.dx - 20, pos.dy + 4)
+      ..quadraticBezierTo(pos.dx - 24, pos.dy - 14, pos.dx + 2, pos.dy - 14)
+      ..quadraticBezierTo(pos.dx + 22, pos.dy - 12, pos.dx + 16, pos.dy + 4)
+      ..close();
+    canvas.drawPath(beret, maskPaint);
+    canvas.drawPath(beret, linePaint);
+    canvas.drawLine(
+      Offset(pos.dx, pos.dy - 14),
+      Offset(pos.dx + 2, pos.dy - 20),
+      linePaint,
+    );
   }
 
   void _drawBananaPeel(Canvas canvas, Offset pos, Paint linePaint) {
@@ -1678,7 +1737,32 @@ class LaLineaPainter extends CustomPainter {
       case TrayItemKind.wineBottle:
         _drawProgrammaticWineBottle(canvas, baseCenter, relLiquid: relLiquid, maskPaint: maskPaint, linePaint: linePaint);
         break;
+      case TrayItemKind.vipCake:
+        _drawProgrammaticVipCake(canvas, baseCenter, maskPaint: maskPaint, linePaint: linePaint);
+        break;
     }
+  }
+
+  void _drawProgrammaticVipCake(
+    Canvas canvas,
+    Offset baseCenter, {
+    required Paint maskPaint,
+    required Paint linePaint,
+  }) {
+    canvas.save();
+    canvas.translate(baseCenter.dx, baseCenter.dy);
+    const tier1 = Rect.fromLTWH(-28, -28, 56, 28);
+    const tier2 = Rect.fromLTWH(-18, -52, 36, 24);
+    canvas.drawRect(tier1, maskPaint);
+    canvas.drawRect(tier1, Paint()..color = const Color(0xFFFFB5A7));
+    canvas.drawRect(tier1, linePaint);
+    canvas.drawRect(tier2, maskPaint);
+    canvas.drawRect(tier2, Paint()..color = const Color(0xFFFCD5CE));
+    canvas.drawRect(tier2, linePaint);
+    // Cerise dorée au sommet
+    canvas.drawCircle(const Offset(0, -58), 6, Paint()..color = const Color(0xFFFFD600));
+    canvas.drawCircle(const Offset(0, -58), 6, linePaint);
+    canvas.restore();
   }
 
   void _drawProgrammaticCroissant(

@@ -19,9 +19,14 @@ class GameEngine {
 
   double elapsedTime = 0;
   double windForce = 0;
+  double sabotageGustTimer = 0;
   bool isGameOver = false;
   String? winnerLabel;
   int earnedStars = 0;
+  bool _firstFinishAwarded = false;
+
+  final bool hasAntiSlipTray;
+  final bool hasTurboSkates;
 
   // Callbacks pour feedback haptique / audio
   void Function()? onCupLost;
@@ -35,6 +40,8 @@ class GameEngine {
     required this.level,
     required this.mode,
     int seed = 42,
+    this.hasAntiSlipTray = false,
+    this.hasTurboSkates = false,
   }) : _rng = Random(seed) {
     _init();
   }
@@ -154,15 +161,45 @@ class GameEngine {
     callouts.add(FloatingCallout(x: startX, y: startY + 28, text: 'BANANE !'));
   }
 
+  void injectOpponentGust() {
+    sabotageGustTimer = 2.2;
+    callouts.add(FloatingCallout(x: player1.x, y: player1.y + 105, text: 'RAFALE !'));
+    onWindGust?.call();
+  }
+
+  void injectOpponentPigeon(double aheadOfX) {
+    final px = (aheadOfX + 340).clamp(220.0, level.trackLength - 180.0);
+    obstacles.add(
+      Obstacle(
+        id: 'pigeon_atk_${elapsedTime.toStringAsFixed(2)}_${obstacles.length}',
+        x: px,
+        width: 46,
+        height: 28,
+        type: ObstacleType.pigeon,
+        pigeonBehavior: PigeonBehavior.landing,
+        dynamicY: 150,
+      ),
+    );
+    callouts.add(FloatingCallout(x: px, y: level.terrain.heightAt(px) + 155, text: 'PIGEON !'));
+  }
+
   void step(double dt) {
     if (isGameOver) return;
     final clampedDt = dt.clamp(0.001, 0.05);
     elapsedTime += clampedDt;
 
-    // Rafales de vent périodiques (surtout au niveau 3)
-    if (level.windStrength > 0) {
-      windForce = sin(elapsedTime * 1.6) * level.windStrength +
-          cos(elapsedTime * 3.1) * (level.windStrength * 0.35);
+    if (sabotageGustTimer > 0) {
+      sabotageGustTimer = max(0, sabotageGustTimer - clampedDt);
+    }
+
+    // Rafales de vent périodiques + éventuelle rafale envoyée par l'adversaire
+    if (level.windStrength > 0 || sabotageGustTimer > 0) {
+      final baseWind = level.windStrength > 0
+          ? sin(elapsedTime * 1.6) * level.windStrength +
+              cos(elapsedTime * 3.1) * (level.windStrength * 0.35)
+          : 0.0;
+      final extraGust = sabotageGustTimer > 0 ? 0.55 * sin(elapsedTime * 8.0) : 0.0;
+      windForce = baseWind + extraGust;
       if (windForce.abs() > 0.28) {
         onWindGust?.call();
       }
@@ -225,14 +262,18 @@ class GameEngine {
     if (w.bonusTurboTimer > 0) {
       w.bonusTurboTimer = max(0, w.bonusTurboTimer - dt);
     }
+    if (w.bonusMagnetTimer > 0) {
+      w.bonusMagnetTimer = max(0, w.bonusMagnetTimer - dt);
+    }
 
     // 1. Vitesse horizontale + effet de pente & inertie (en patins, on glisse loin !)
     final prevSpeed = w.speed;
     final prevX = w.x;
     final slope = level.terrain.slopeAt(w.x);
     final slopeEffect = -slope * (w.handicap == WaiterHandicap.foot ? 140.0 : 380.0);
+    final shopSpeedMult = (isPrimary && hasTurboSkates) ? 1.10 : 1.0;
     final effectiveMaxSpeed =
-        w.bonusTurboTimer > 0 ? level.maxSpeed * 1.35 : level.maxSpeed;
+        (w.bonusTurboTimer > 0 ? level.maxSpeed * 1.35 : level.maxSpeed) * shopSpeedMult;
 
     if (w.bonusTurboTimer > 0) {
       w.speed += level.acceleration * 1.25 * dt;
@@ -296,19 +337,22 @@ class GameEngine {
       w.isGrounded = true;
     }
 
-    // 3. Physique du plateau (ou stabilisation auto si Café Turbo actif)
+    // 3. Physique du plateau (ou stabilisation auto si Café Turbo / Aimant actif)
     final accel = (w.speed - prevSpeed) / dt;
-    if (w.bonusTurboTimer > 0) {
-      w.trayAngle *= (1 - 8 * dt).clamp(0.0, 1.0);
-      w.trayAngularVel *= (1 - 8 * dt).clamp(0.0, 1.0);
+    if (w.bonusTurboTimer > 0 || w.bonusMagnetTimer > 0) {
+      w.trayAngle *= (1 - 10 * dt).clamp(0.0, 1.0);
+      w.trayAngularVel *= (1 - 10 * dt).clamp(0.0, 1.0);
     } else {
-      final inertiaTorque = -accel * 0.0012;
+      final stabilityScale = (isPrimary && hasAntiSlipTray) ? 0.80 : 1.0;
+      final inertiaTorque = -accel * 0.0012 * stabilityScale;
       final autoStabilize = -6.5 * w.trayAngle;
       final instability = (w.speed / level.maxSpeed) *
           (w.handicap == WaiterHandicap.foot ? 0.22 : 0.48) *
+          stabilityScale *
           sin(elapsedTime * 5.2 + (isPrimary ? 0 : 1.7));
 
-      w.trayAngularVel += (inertiaTorque + autoStabilize + windForce + instability) * dt;
+      w.trayAngularVel +=
+          (inertiaTorque + autoStabilize + windForce * stabilityScale + instability) * dt;
       // Amortissement
       w.trayAngularVel *= (1 - 3.2 * dt).clamp(0.0, 1.0);
       w.trayAngle += w.trayAngularVel * dt;
@@ -382,12 +426,18 @@ class GameEngine {
       if (obs.type == ObstacleType.pigeon) {
         final pigeonY = obsGroundY + obs.dynamicY;
         hitY = (w.y - pigeonY).abs() < 26;
+      } else if (obs.type == ObstacleType.gap) {
+        hitY = (w.y - obsGroundY) < 10;
       } else {
         hitY = (w.y - obsGroundY) < (obs.height * 0.78);
       }
 
       if (hitX && hitY) {
         obs.triggered = true;
+        if (obs.type == ObstacleType.gap) {
+          w.vy = 260;
+          w.isGrounded = false;
+        }
         if (w.hasShield) {
           w.hasShield = false;
           if (isPrimary) {
@@ -403,7 +453,7 @@ class GameEngine {
         w.stumbleTimer = 0.55;
         w.speed *= 0.52;
         w.trayAngularVel += (_rng.nextBool() ? 1 : -1) * 2.1;
-        _spillCup(w, isPrimary: isPrimary, reason: 'OUPS !');
+        _spillCup(w, isPrimary: isPrimary, reason: obs.type == ObstacleType.gap ? 'TROU !' : 'OUPS !');
         break;
       }
     }
@@ -427,6 +477,23 @@ class GameEngine {
             case BonusType.tipCoin:
               w.bonusTips += 10;
               callouts.add(FloatingCallout(x: w.x, y: w.y + 95, text: '+10 € !'));
+              break;
+            case BonusType.trayMagnet:
+              w.bonusMagnetTimer = 5.0;
+              callouts.add(FloatingCallout(x: w.x, y: w.y + 95, text: 'AIMANT 5s !'));
+              break;
+            case BonusType.spareCup:
+              if (w.trayItems.length < level.initialTrayItems.length) {
+                final missing = level.initialTrayItems.firstWhere(
+                  (initItem) => !w.trayItems.any((cur) => cur.id == initItem.id),
+                  orElse: () => level.initialTrayItems.first,
+                );
+                w.trayItems.add(missing);
+                callouts.add(FloatingCallout(x: w.x, y: w.y + 95, text: 'COMMANDE SAUVÉE !'));
+              } else {
+                w.bonusTips += 15;
+                callouts.add(FloatingCallout(x: w.x, y: w.y + 95, text: 'POURBOIRE +15 € !'));
+              }
               break;
           }
         }
@@ -457,6 +524,13 @@ class GameEngine {
       w.x = level.trackLength;
       w.finished = true;
       w.finishTime = elapsedTime;
+      if (player2 != null && !_firstFinishAwarded) {
+        _firstFinishAwarded = true;
+        w.bonusTips += 15;
+        if (isPrimary) {
+          callouts.add(FloatingCallout(x: w.x, y: w.y + 100, text: 'PREMIER SERVI ! +15 €'));
+        }
+      }
       if (isPrimary) onFinish?.call();
     }
   }

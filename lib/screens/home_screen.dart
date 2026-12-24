@@ -3,6 +3,7 @@ import '../models/game_models.dart';
 import '../services/prefs_service.dart';
 import 'bluetooth_lobby_screen.dart';
 import 'game_screen.dart';
+import 'shop_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -79,7 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         final starText = stars > 0 ? ' ${'★' * stars}' : '';
                         return ChoiceChip(
                           label: Text(
-                            '${cfg.index}. ${_handicapLabel(cfg.handicap)}$starText',
+                            '${cfg.index}. ${_levelChipLabel(cfg.index)}$starText',
                             style: TextStyle(
                               color: selected ? cfg.backgroundColor : Colors.white,
                               fontWeight: FontWeight.w800,
@@ -140,6 +141,18 @@ class _HomeScreenState extends State<HomeScreen> {
                         );
                       },
                     ),
+                    const SizedBox(height: 12),
+                    _MenuActionButton(
+                      icon: Icons.storefront_outlined,
+                      title: 'BOUTIQUE DU GARÇON',
+                      subtitle: 'Caisse : ${PrefsService.instance.totalMoney} € — Béret, Plateau, Patins',
+                      onTap: () async {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const ShopScreen()),
+                        );
+                        if (mounted) setState(() {});
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -150,14 +163,20 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  String _handicapLabel(WaiterHandicap h) {
-    switch (h) {
-      case WaiterHandicap.foot:
-        return 'À PIED';
-      case WaiterHandicap.rollerSkates:
-        return 'PATINS';
-      case WaiterHandicap.scooterWind:
-        return 'TROTTINETTE';
+  String _levelChipLabel(int idx) {
+    switch (idx) {
+      case 1:
+        return 'MATIN (À PIED)';
+      case 2:
+        return 'HALLES (PATINS)';
+      case 3:
+        return 'AUVENTS';
+      case 4:
+        return 'TEMPÊTE';
+      case 5:
+        return 'VIP NUIT';
+      default:
+        return 'NIVEAU $idx';
     }
   }
 

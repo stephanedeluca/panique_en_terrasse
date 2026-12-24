@@ -29,6 +29,8 @@ class RemoteWaiterPacket {
   final int cupsRemaining;
   final bool finished;
   final bool sendBanana;
+  final bool sendGust;
+  final bool sendPigeon;
   final bool ready;
 
   const RemoteWaiterPacket({
@@ -39,6 +41,8 @@ class RemoteWaiterPacket {
     required this.cupsRemaining,
     required this.finished,
     this.sendBanana = false,
+    this.sendGust = false,
+    this.sendPigeon = false,
     this.ready = false,
   });
 
@@ -50,6 +54,8 @@ class RemoteWaiterPacket {
         'c': cupsRemaining,
         'f': finished,
         'b': sendBanana,
+        'g': sendGust,
+        'p': sendPigeon,
         'r': ready,
       });
 
@@ -63,6 +69,8 @@ class RemoteWaiterPacket {
       cupsRemaining: (map['c'] as num).toInt(),
       finished: map['f'] as bool,
       sendBanana: (map['b'] as bool?) ?? false,
+      sendGust: (map['g'] as bool?) ?? false,
+      sendPigeon: (map['p'] as bool?) ?? false,
       ready: (map['r'] as bool?) ?? false,
     );
   }

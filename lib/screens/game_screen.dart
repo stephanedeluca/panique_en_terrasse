@@ -84,6 +84,12 @@ class _GameScreenState extends State<GameScreen>
           fromY: (_engine.player2?.y ?? 0) + 88,
         );
       }
+      if (pkt.sendGust) {
+        _engine.injectOpponentGust();
+      }
+      if (pkt.sendPigeon) {
+        _engine.injectOpponentPigeon(_engine.player1.x);
+      }
     });
 
     _btSyncTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
@@ -104,6 +110,8 @@ class _GameScreenState extends State<GameScreen>
     _engine = GameEngine(
       level: LevelConfig.levels[_levelIndex],
       mode: widget.mode,
+      hasAntiSlipTray: PrefsService.instance.ownAntiSlipTray,
+      hasTurboSkates: PrefsService.instance.ownTurboSkates,
     );
     _engine.onCupLost = () {
       HapticFeedback.mediumImpact();
@@ -171,8 +179,13 @@ class _GameScreenState extends State<GameScreen>
     }
   }
 
+  int _sabotageIndex = 0;
+  static const _sabotageLabels = ['BANANE', 'RAFALE', 'PIGEON'];
+
   void _triggerBanana() {
     if (_bananaCooldown > 0 || _engine.player2 == null) return;
+    final atk = _sabotageIndex % 3;
+    _sabotageIndex++;
     if (widget.mode == GameMode.bluetooth && widget.bluetoothService != null) {
       final p1 = _engine.player1;
       widget.bluetoothService!.sendPacket(RemoteWaiterPacket(
@@ -182,14 +195,25 @@ class _GameScreenState extends State<GameScreen>
         trayAngle: p1.trayAngle,
         cupsRemaining: p1.cupsRemaining,
         finished: p1.finished,
-        sendBanana: true,
+        sendBanana: atk == 0,
+        sendGust: atk == 1,
+        sendPigeon: atk == 2,
       ));
     } else {
-      _engine.injectOpponentBanana(
-        _engine.player2!.x,
-        fromX: _engine.player1.x,
-        fromY: _engine.player1.y + 88,
-      );
+      if (atk == 0) {
+        _engine.injectOpponentBanana(
+          _engine.player2!.x,
+          fromX: _engine.player1.x,
+          fromY: _engine.player1.y + 88,
+        );
+      } else if (atk == 1) {
+        _engine.callouts.add(
+          FloatingCallout(x: _engine.player2!.x, y: _engine.player2!.y + 95, text: 'RAFALE ENVOYÉE !'),
+        );
+        _engine.player2!.trayAngularVel += 1.6;
+      } else {
+        _engine.injectOpponentPigeon(_engine.player2!.x);
+      }
     }
     setState(() => _bananaCooldown = 6);
     _cooldownTimer?.cancel();
@@ -265,7 +289,10 @@ class _GameScreenState extends State<GameScreen>
           children: [
             // Canvas principal La Linea
             CustomPaint(
-              painter: LaLineaPainter(engine: _engine),
+              painter: LaLineaPainter(
+                engine: _engine,
+                hasBeret: PrefsService.instance.ownBeret,
+              ),
             ),
 
             // Boîte de dialogue d'intro (1ère fois uniquement ; fond dimmed comme l'écran rejouer ; une tape n'importe où la ferme)
@@ -359,6 +386,7 @@ class _GameScreenState extends State<GameScreen>
               },
               onSendBanana: _engine.player2 != null ? _triggerBanana : null,
               bananaCooldownSeconds: _bananaCooldown,
+              sabotageLabel: _sabotageLabels[_sabotageIndex % 3],
             ),
 
             // Overlay Pause ou Fin de partie

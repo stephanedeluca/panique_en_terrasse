@@ -19,12 +19,15 @@ enum ObstacleType {
   bananaPeel,
   awningBounce,
   speedStrip,
+  gap,
 }
 
 enum BonusType {
   espressoTurbo,
   clocheShield,
   tipCoin,
+  trayMagnet,
+  spareCup,
 }
 
 class BonusItem {
@@ -127,6 +130,7 @@ enum TrayItemKind {
   waterGlass,
   teapot,
   wineBottle,
+  vipCake,
 }
 
 class TrayItem {
@@ -152,6 +156,8 @@ class TrayItem {
         return 12;
       case TrayItemKind.wineBottle:
         return 25;
+      case TrayItemKind.vipCake:
+        return 50;
     }
   }
 
@@ -169,6 +175,8 @@ class TrayItem {
         return 0.23;
       case TrayItemKind.wineBottle:
         return 0.18;
+      case TrayItemKind.vipCake:
+        return 0.19;
     }
   }
 }
@@ -287,11 +295,12 @@ class LevelConfig {
       ];
 
   static List<Obstacle> _lvl3Obstacles() => [
-        // Toits & Auvents : auvents rebondissants pour voler au-dessus des séries !
+        // Toits & Auvents : auvents rebondissants + brèche à sauter !
         Obstacle(id: 'l3_1', x: 520, width: 72, height: 10, type: ObstacleType.puddle),
         Obstacle(id: 'l3_a1', x: 1120, width: 88, height: 22, type: ObstacleType.awningBounce),
         Obstacle(id: 'l3_2', x: 1320, width: 58, height: 34, type: ObstacleType.dog),
         Obstacle(id: 'l3_3', x: 1660, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.takingOff),
+        Obstacle(id: 'l3_g1', x: 2040, width: 84, height: 20, type: ObstacleType.gap),
         Obstacle(id: 'l3_4', x: 2380, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.flying, dynamicY: 142),
         Obstacle(id: 'l3_a2', x: 2660, width: 88, height: 22, type: ObstacleType.awningBounce),
         Obstacle(id: 'l3_5', x: 2820, width: 74, height: 10, type: ObstacleType.puddle),
@@ -313,6 +322,20 @@ class LevelConfig {
         Obstacle(id: 'l4_7', x: 4720, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.flying, dynamicY: 142),
       ];
 
+  static List<Obstacle> _lvl5Obstacles() => [
+        // VIP Nocturne : brèches, auvent, tapis turbo, pigeons & éclairs !
+        Obstacle(id: 'l5_1', x: 520, width: 74, height: 10, type: ObstacleType.puddle),
+        Obstacle(id: 'l5_g1', x: 960, width: 86, height: 20, type: ObstacleType.gap),
+        Obstacle(id: 'l5_s1', x: 1460, width: 110, height: 8, type: ObstacleType.speedStrip),
+        Obstacle(id: 'l5_2', x: 2080, width: 58, height: 34, type: ObstacleType.dog),
+        Obstacle(id: 'l5_a1', x: 2420, width: 88, height: 22, type: ObstacleType.awningBounce),
+        Obstacle(id: 'l5_3', x: 2580, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.flying, dynamicY: 142),
+        Obstacle(id: 'l5_g2', x: 3200, width: 88, height: 20, type: ObstacleType.gap),
+        Obstacle(id: 'l5_4', x: 3760, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.takingOff),
+        Obstacle(id: 'l5_5', x: 4220, width: 58, height: 34, type: ObstacleType.dog),
+        Obstacle(id: 'l5_6', x: 4860, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.ground),
+      ];
+
   static List<BonusItem> _lvl1Bonuses() => [
         BonusItem(id: 'b1_1', x: 500, yOffset: 92, type: BonusType.tipCoin),
         BonusItem(id: 'b1_2', x: 1580, yOffset: 42, type: BonusType.espressoTurbo),
@@ -322,22 +345,33 @@ class LevelConfig {
   static List<BonusItem> _lvl2Bonuses() => [
         BonusItem(id: 'b2_1', x: 1120, yOffset: 98, type: BonusType.tipCoin),
         BonusItem(id: 'b2_2', x: 2020, yOffset: 46, type: BonusType.clocheShield),
-        BonusItem(id: 'b2_3', x: 3780, yOffset: 52, type: BonusType.espressoTurbo),
-        BonusItem(id: 'b2_4', x: 4540, yOffset: 92, type: BonusType.tipCoin),
+        BonusItem(id: 'b2_3', x: 3120, yOffset: 48, type: BonusType.trayMagnet),
+        BonusItem(id: 'b2_4', x: 3780, yOffset: 52, type: BonusType.espressoTurbo),
+        BonusItem(id: 'b2_5', x: 4540, yOffset: 92, type: BonusType.tipCoin),
       ];
 
   static List<BonusItem> _lvl3Bonuses() => [
         BonusItem(id: 'b3_1', x: 1290, yOffset: 132, type: BonusType.tipCoin),
-        BonusItem(id: 'b3_2', x: 2100, yOffset: 44, type: BonusType.espressoTurbo),
+        BonusItem(id: 'b3_2', x: 2040, yOffset: 108, type: BonusType.trayMagnet),
         BonusItem(id: 'b3_3', x: 2800, yOffset: 136, type: BonusType.tipCoin),
         BonusItem(id: 'b3_4', x: 3620, yOffset: 46, type: BonusType.clocheShield),
+        BonusItem(id: 'b3_5', x: 4180, yOffset: 46, type: BonusType.spareCup),
       ];
 
   static List<BonusItem> _lvl4Bonuses() => [
         BonusItem(id: 'b4_1', x: 1260, yOffset: 44, type: BonusType.clocheShield),
         BonusItem(id: 'b4_2', x: 2560, yOffset: 98, type: BonusType.tipCoin),
         BonusItem(id: 'b4_3', x: 2950, yOffset: 136, type: BonusType.tipCoin),
-        BonusItem(id: 'b4_4', x: 3740, yOffset: 46, type: BonusType.espressoTurbo),
+        BonusItem(id: 'b4_4', x: 3300, yOffset: 46, type: BonusType.trayMagnet),
+        BonusItem(id: 'b4_5', x: 3740, yOffset: 46, type: BonusType.espressoTurbo),
+      ];
+
+  static List<BonusItem> _lvl5Bonuses() => [
+        BonusItem(id: 'b5_1', x: 960, yOffset: 105, type: BonusType.tipCoin),
+        BonusItem(id: 'b5_2', x: 1800, yOffset: 46, type: BonusType.trayMagnet),
+        BonusItem(id: 'b5_3', x: 2550, yOffset: 138, type: BonusType.clocheShield),
+        BonusItem(id: 'b5_4', x: 3500, yOffset: 46, type: BonusType.spareCup),
+        BonusItem(id: 'b5_5', x: 4220, yOffset: 98, type: BonusType.tipCoin),
       ];
 
   static const List<LevelConfig> levels = [
@@ -467,6 +501,36 @@ class LevelConfig {
       scriptedObstaclesBuilder: _lvl4Obstacles,
       scriptedBonusesBuilder: _lvl4Bonuses,
     ),
+    LevelConfig(
+      index: 5,
+      title: 'NIVEAU 5 : SERVICE VIP NOCTURNE',
+      subtitle: 'Trottinette de nuit — Brèches, éclairs & Pièce Montée (50 €)',
+      backgroundColor: Color(0xFF0D1321),
+      handicap: WaiterHandicap.scooterWind,
+      trackLength: 5400,
+      maxSpeed: 560,
+      acceleration: 410,
+      friction: 145,
+      windStrength: 0.48,
+      initialTrayItems: [
+        TrayItem(id: 'n5_cr', kind: TrayItemKind.croissant, slotOffsetX: -112),
+        TrayItem(id: 'n5_vc', kind: TrayItemKind.vipCake, slotOffsetX: -36),
+        TrayItem(id: 'n5_wb', kind: TrayItemKind.wineBottle, slotOffsetX: 40),
+        TrayItem(id: 'n5_g2', kind: TrayItemKind.waterGlass, slotOffsetX: 112),
+      ],
+      terrain: TerrainProfile([
+        TerrainSegment(startX: 0, endX: 600, startY: 0, endY: 0, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 600, endX: 1200, startY: 0, endY: 0, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 1200, endX: 1650, startY: 0, endY: -48, kind: TerrainSegmentKind.ramp),
+        TerrainSegment(startX: 1650, endX: 2800, startY: -48, endY: -48, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 2800, endX: 3500, startY: -48, endY: 50, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 3500, endX: 3920, startY: 50, endY: 96, kind: TerrainSegmentKind.stairs, steps: 4),
+        TerrainSegment(startX: 3920, endX: 5600, startY: 96, endY: 96, kind: TerrainSegmentKind.flat),
+      ]),
+      goldTimeSeconds: 16.0,
+      scriptedObstaclesBuilder: _lvl5Obstacles,
+      scriptedBonusesBuilder: _lvl5Bonuses,
+    ),
   ];
 }
 
@@ -540,6 +604,7 @@ class WaiterState {
   double jumpBufferTimer = 0;
   double coyoteTimer = 0;
   double bonusTurboTimer = 0;
+  double bonusMagnetTimer = 0;
   bool hasShield = false;
   int bonusTips = 0;
   int nearMissCombo = 0;
