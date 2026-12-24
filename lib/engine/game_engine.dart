@@ -10,6 +10,7 @@ class GameEngine {
   WaiterState? player2;
 
   final List<Obstacle> obstacles = [];
+  final List<double> passingTableXs = [];
   final List<FlyingCup> flyingCups = [];
   final List<CoffeeDroplet> droplets = [];
   final List<FloatingCallout> callouts = [];
@@ -19,10 +20,13 @@ class GameEngine {
   bool isGameOver = false;
   String? winnerLabel;
 
-  // Callbacks pour feedback haptique / audio léger
+  // Callbacks pour feedback haptique / audio
   void Function()? onCupLost;
   void Function()? onJump;
   void Function()? onFinish;
+  void Function()? onFootstep;
+  void Function()? onWindGust;
+  void Function(double proximity)? onChatterNearTable;
 
   GameEngine({
     required this.level,
@@ -36,14 +40,14 @@ class GameEngine {
     player1 = WaiterState(
       label: 'P1',
       handicap: level.handicap,
-      totalCups: level.totalCups,
+      initialItems: List<TrayItem>.from(level.initialTrayItems),
     );
 
     if (mode == GameMode.vsBot || mode == GameMode.bluetooth) {
       player2 = WaiterState(
         label: 'P2',
         handicap: level.handicap,
-        totalCups: level.totalCups,
+        initialItems: List<TrayItem>.from(level.initialTrayItems),
       );
       player2!.x = 85;
     }
@@ -53,38 +57,58 @@ class GameEngine {
 
   void _generateObstacles() {
     obstacles.clear();
+    passingTableXs.clear();
+    for (double tx = 1150; tx < level.trackLength - 500; tx += 1150) {
+      passingTableXs.add(tx);
+    }
     double cursor = 460;
     int idx = 0;
     while (cursor < level.trackLength - 320) {
-      final roll = _rng.nextDouble();
-      final ObstacleType type;
-      double width = 56;
-      double height = 22;
+      final kindOnTrack = level.terrain.kindAt(cursor);
+      // Pas d'obstacles sur les escaliers ni rampes raides, seulement sur les paliers
+      if (kindOnTrack == TerrainSegmentKind.flat) {
+        final roll = _rng.nextDouble();
+        final ObstacleType type;
+        double width = 64;
+        double height = 22;
+        PigeonBehavior pBehavior = PigeonBehavior.ground;
+        double initDynY = 0;
 
-      if (roll < 0.40) {
-        type = ObstacleType.puddle;
-        width = 74;
-        height = 10;
-      } else if (roll < 0.78) {
-        type = ObstacleType.step;
-        width = 48;
-        height = 28;
-      } else {
-        type = ObstacleType.dog;
-        width = 58;
-        height = 34;
+        if (roll < 0.38) {
+          type = ObstacleType.puddle;
+          width = 74;
+          height = 10;
+        } else if (roll < 0.65) {
+          type = ObstacleType.dog;
+          width = 58;
+          height = 34;
+        } else {
+          type = ObstacleType.pigeon;
+          width = 46;
+          height = 28;
+          final bRoll = _rng.nextInt(4);
+          pBehavior = PigeonBehavior.values[bRoll];
+          if (pBehavior == PigeonBehavior.landing) {
+            initDynY = 145;
+          } else if (pBehavior == PigeonBehavior.flying) {
+            initDynY = 142;
+          }
+        }
+
+        obstacles.add(
+          Obstacle(
+            id: 'obs_$idx',
+            x: cursor,
+            width: width,
+            height: height,
+            type: type,
+            pigeonBehavior: pBehavior,
+            dynamicY: initDynY,
+            wingPhase: _rng.nextDouble() * pi * 2,
+          ),
+        );
+        idx++;
       }
-
-      obstacles.add(
-        Obstacle(
-          id: 'obs_$idx',
-          x: cursor,
-          width: width,
-          height: height,
-          type: type,
-        ),
-      );
-      idx++;
       final spacing = level.handicap == WaiterHandicap.foot
           ? 270 + _rng.nextDouble() * 190
           : 230 + _rng.nextDouble() * 180;
@@ -113,10 +137,24 @@ class GameEngine {
     if (level.windStrength > 0) {
       windForce = sin(elapsedTime * 1.6) * level.windStrength +
           cos(elapsedTime * 3.1) * (level.windStrength * 0.35);
+      if (windForce.abs() > 0.28) {
+        onWindGust?.call();
+      }
     } else {
       windForce = 0;
     }
 
+    // Discussions lointaines près des tables de passage (faible -> moyen -> faible)
+    for (final tx in passingTableXs) {
+      final dist = (player1.x - tx).abs();
+      if (dist < 320 && player1.speed > 10) {
+        final proximity = (1.0 - dist / 320.0).clamp(0.0, 1.0);
+        onChatterNearTable?.call(proximity);
+        break;
+      }
+    }
+
+    _updatePigeons(clampedDt);
     _updateWaiter(player1, clampedDt, isPrimary: true);
 
     if (player2 != null) {
@@ -137,8 +175,9 @@ class GameEngine {
     bot.throttleInput = bot.trayAngle.abs() > 0.32 ? -0.35 : 0.85;
     bot.balanceInput = (-bot.trayAngle * 2.4).clamp(-1.0, 1.0);
 
-    // Saut devant les obstacles proches
+    // Saut devant les obstacles proches (le bot ne voit pas les peaux de banane !)
     for (final obs in obstacles) {
+      if (obs.type == ObstacleType.bananaPeel) continue;
       final dist = obs.x - bot.x;
       if (dist > 30 && dist < 115 && bot.isGrounded && _rng.nextDouble() < 0.18) {
         bot.jumpRequested = true;
@@ -158,71 +197,98 @@ class GameEngine {
       w.stumbleTimer = max(0, w.stumbleTimer - dt);
     }
 
-    // 1. Vitesse horizontale
+    // 1. Vitesse horizontale + effet de pente & inertie (en patins, on glisse loin !)
     final prevSpeed = w.speed;
+    final slope = level.terrain.slopeAt(w.x);
+    final slopeEffect = -slope * (w.handicap == WaiterHandicap.foot ? 140.0 : 380.0);
+
     if (w.throttleInput > 0) {
-      w.speed += level.acceleration * w.throttleInput * dt;
+      w.speed += (level.acceleration * w.throttleInput + slopeEffect) * dt;
     } else if (w.throttleInput < 0) {
       final brakePower = w.handicap == WaiterHandicap.rollerSkates
-          ? level.friction * 1.8
+          ? 145.0
           : level.friction * 2.8;
-      w.speed += brakePower * w.throttleInput * dt;
+      w.speed += (brakePower * w.throttleInput + slopeEffect) * dt;
     } else {
-      // Décélération naturelle (très faible en patins !)
-      w.speed = max(0, w.speed - level.friction * 0.45 * dt);
+      w.speed = max(0, w.speed - level.friction * 0.45 * dt + slopeEffect * dt);
     }
 
-    // Vitesse minimale douce pour garder le rythme de course
     w.speed = w.speed.clamp(0.0, level.maxSpeed);
     w.x += w.speed * dt;
+    final prevStrideStep = (w.stridePhase / pi).floor();
     w.stridePhase += (w.speed * 0.032 + 2.2) * dt;
+    if (isPrimary && w.isGrounded && w.speed > 45 && (w.stridePhase / pi).floor() > prevStrideStep) {
+      onFootstep?.call();
+    }
 
-    // 2. Saut & gravité
+    // 2. Saut & gravité par rapport au relief du sol (terrain.heightAt(w.x))
+    final groundY = level.terrain.heightAt(w.x);
     if (w.jumpRequested && w.isGrounded) {
-      w.vy = 520;
-      w.y = 1;
+      w.vy = 435;
+      w.y = groundY + 1;
+      w.isGrounded = false;
       w.trayAngularVel += 0.35;
       if (isPrimary) onJump?.call();
     }
     w.jumpRequested = false;
 
-    if (!w.isGrounded || w.vy > 0) {
+    if (!w.isGrounded || w.y > groundY) {
       w.vy -= 1420 * dt;
       w.y += w.vy * dt;
-      if (w.y <= 0) {
-        w.y = 0;
+      if (w.y <= groundY) {
+        w.y = groundY;
+        w.isGrounded = true;
         if (w.vy < -260) {
-          // Impact d'atterrissage secoue légèrement le plateau
           w.trayAngularVel += (_rng.nextBool() ? 1 : -1) * 0.45;
         }
         w.vy = 0;
       }
+    } else {
+      w.y = groundY;
+      w.isGrounded = true;
     }
 
-    // 3. Physique du plateau (inertie d'accélération + contrôle joueur + vent)
+    // 3. Physique du plateau (inertie d'accélération + auto-stabilisation + vent)
     final accel = (w.speed - prevSpeed) / dt;
-    final inertiaTorque = -accel * 0.0014;
-    final playerTorque = w.balanceInput * 2.85;
+    final inertiaTorque = -accel * 0.0012;
+    final autoStabilize = -6.5 * w.trayAngle;
     final instability = (w.speed / level.maxSpeed) *
-        (w.handicap == WaiterHandicap.foot ? 0.32 : 0.68) *
+        (w.handicap == WaiterHandicap.foot ? 0.22 : 0.48) *
         sin(elapsedTime * 5.2 + (isPrimary ? 0 : 1.7));
 
-    w.trayAngularVel += (inertiaTorque + playerTorque + windForce + instability) * dt;
+    w.trayAngularVel += (inertiaTorque + autoStabilize + windForce + instability) * dt;
     // Amortissement
-    w.trayAngularVel *= (1 - 2.6 * dt).clamp(0.0, 1.0);
+    w.trayAngularVel *= (1 - 3.2 * dt).clamp(0.0, 1.0);
     w.trayAngle += w.trayAngularVel * dt;
 
-    // Limite physique
-    if (w.trayAngle.abs() > 0.85) {
-      w.trayAngle = w.trayAngle.sign * 0.85;
-      w.trayAngularVel *= -0.3;
+    // Limite physique (empêche le plateau de rentrer dans le visage à gauche)
+    if (w.trayAngle < -0.34) {
+      w.trayAngle = -0.34;
+      w.trayAngularVel = w.trayAngularVel.abs() * 0.25;
+    } else if (w.trayAngle > 0.78) {
+      w.trayAngle = 0.78;
+      w.trayAngularVel = -w.trayAngularVel.abs() * 0.25;
     }
 
-    // 4. Collisions obstacles
+    // 3b. Simulation physique du liquide (oscillateur ressort-amortisseur)
+    final liquidForce = -28.0 * (w.liquidAngle - w.trayAngle) -
+        4.2 * w.liquidVel +
+        accel * 0.0014;
+    w.liquidVel += liquidForce * dt;
+    w.liquidAngle = (w.liquidAngle + w.liquidVel * dt).clamp(-0.65, 0.65);
+
+    // 4. Collisions obstacles (par rapport au niveau du sol local + altitude des pigeons)
     for (final obs in obstacles) {
       if (obs.triggered) continue;
+      final obsGroundY = level.terrain.heightAt(obs.x);
       final hitX = (w.x - obs.x).abs() < (obs.width * 0.45 + 14);
-      final hitY = w.y < obs.height;
+      final bool hitY;
+      if (obs.type == ObstacleType.pigeon) {
+        final pigeonY = obsGroundY + obs.dynamicY;
+        hitY = (w.y - pigeonY).abs() < 34;
+      } else {
+        hitY = (w.y - obsGroundY) < obs.height;
+      }
       if (hitX && hitY) {
         obs.triggered = true;
         w.stumbleTimer = 0.65;
@@ -232,27 +298,20 @@ class GameEngine {
       }
     }
 
-    // 5. Perte de tasse si le plateau reste trop incliné
-    if (w.trayAngle.abs() > 0.46) {
-      w.overloadTimer += dt;
-      if (w.overloadTimer > 0.55) {
-        w.overloadTimer = 0;
-        _spillCup(w, isPrimary: isPrimary, reason: 'CASSÉ !');
+    // 5. Perte de l'objet le plus instable si le plateau dépasse son seuil critique
+    if (w.trayItems.isNotEmpty) {
+      final minThreshold = w.trayItems
+          .map((e) => e.stabilityThreshold)
+          .reduce((a, b) => a < b ? a : b);
+      if (w.trayAngle.abs() > minThreshold + 0.14) {
+        w.overloadTimer += dt;
+        if (w.overloadTimer > 0.55) {
+          w.overloadTimer = 0;
+          _spillCup(w, isPrimary: isPrimary, reason: 'CASSÉ !');
+        }
+      } else {
+        w.overloadTimer = max(0, w.overloadTimer - dt * 1.5);
       }
-    } else {
-      w.overloadTimer = max(0, w.overloadTimer - dt * 1.5);
-    }
-
-    // Gouttes de café quand le plateau tangue fort
-    if (w.trayAngle.abs() > 0.28 && w.cupsRemaining > 0 && _rng.nextDouble() < 0.22) {
-      droplets.add(
-        CoffeeDroplet(
-          x: w.x + 28 + sin(w.trayAngle) * 20,
-          y: w.y + 115,
-          vx: w.speed * 0.4 + (_rng.nextDouble() - 0.5) * 90,
-          vy: 40 + _rng.nextDouble() * 70,
-        ),
-      );
     }
 
     w.panicLevel = (w.trayAngle.abs() / 0.65).clamp(0.0, 1.0);
@@ -268,27 +327,39 @@ class GameEngine {
   }
 
   void _spillCup(WaiterState w, {required bool isPrimary, required String reason}) {
-    if (w.cupsRemaining <= 0) return;
-    w.cupsRemaining--;
+    if (w.trayItems.isEmpty) return;
+
+    // L'objet le plus instable (seuil le plus bas, ex: bouteille de vin) tombe en premier
+    int idxToDrop = 0;
+    for (int i = 1; i < w.trayItems.length; i++) {
+      if (w.trayItems[i].stabilityThreshold < w.trayItems[idxToDrop].stabilityThreshold) {
+        idxToDrop = i;
+      }
+    }
+    final dropped = w.trayItems.removeAt(idxToDrop);
+
+    final edgeDir = w.trayAngle >= 0 ? 1.0 : -1.0;
+    final spawnX = w.x + 92 + edgeDir * 24;
+    final spawnY = w.y + 172;
 
     flyingCups.add(
       FlyingCup(
-        x: w.x + 30,
-        y: w.y + 122,
-        vx: w.speed * 0.65 + (w.trayAngle >= 0 ? 140 : -110),
-        vy: 230 + _rng.nextDouble() * 90,
+        x: spawnX,
+        y: spawnY,
+        vx: w.speed * 0.55 + (edgeDir > 0 ? 140 : 60),
+        vy: 240 + _rng.nextDouble() * 80,
         rotation: w.trayAngle,
-        vRot: (_rng.nextBool() ? 1 : -1) * 7.5,
-        isGlass: w.cupsRemaining % 3 == 0,
+        vRot: edgeDir * 6.5,
+        kind: dropped.kind,
       ),
     );
 
     for (int i = 0; i < 6; i++) {
       droplets.add(
         CoffeeDroplet(
-          x: w.x + 30,
-          y: w.y + 120,
-          vx: w.speed * 0.4 + (_rng.nextDouble() - 0.5) * 180,
+          x: spawnX,
+          y: spawnY,
+          vx: w.speed * 0.4 + (_rng.nextDouble() - 0.5) * 160,
           vy: 90 + _rng.nextDouble() * 140,
         ),
       );
@@ -297,12 +368,40 @@ class GameEngine {
     callouts.add(
       FloatingCallout(
         text: reason,
-        x: w.x + 25,
-        y: w.y + 165,
+        x: w.x + 115,
+        y: w.y + 235,
       ),
     );
 
     if (isPrimary) onCupLost?.call();
+  }
+
+  void _updatePigeons(double dt) {
+    for (final obs in obstacles) {
+      if (obs.type != ObstacleType.pigeon) continue;
+      final dist = obs.x - player1.x;
+      switch (obs.pigeonBehavior) {
+        case PigeonBehavior.ground:
+          obs.dynamicY = 0;
+          break;
+        case PigeonBehavior.takingOff:
+          if (dist < 280) {
+            obs.dynamicY = min(155, obs.dynamicY + 115 * dt);
+            obs.wingPhase += 18 * dt;
+          }
+          break;
+        case PigeonBehavior.landing:
+          if (dist < 380 && obs.dynamicY > 0) {
+            obs.dynamicY = max(0, obs.dynamicY - 105 * dt);
+            obs.wingPhase += 16 * dt;
+          }
+          break;
+        case PigeonBehavior.flying:
+          obs.wingPhase += 17 * dt;
+          obs.dynamicY = 142 + sin(elapsedTime * 3.8 + obs.x * 0.02) * 14;
+          break;
+      }
+    }
   }
 
   void _updateParticles(double dt) {
@@ -338,15 +437,18 @@ class GameEngine {
 
     if (mode == GameMode.solo && player1.finished) {
       isGameOver = true;
-      winnerLabel = 'SERVICE RÉUSSI ! (${player1.cupsRemaining}/${player1.totalCups} tasses)';
+      winnerLabel =
+          'SERVICE PAYÉ : +${player1.score} € (${player1.cupsRemaining}/${player1.totalCups} livrés)';
       return;
     }
 
     if (player2 != null && player1.finished && player2!.finished) {
       isGameOver = true;
-      final score1 = player1.cupsRemaining * 100 - player1.finishTime.round();
-      final score2 = player2!.cupsRemaining * 100 - player2!.finishTime.round();
-      winnerLabel = score1 >= score2 ? 'P1 REMPORTE LA COURSE !' : 'P2 REMPORTE LA COURSE !';
+      final score1 = player1.score * 10 - player1.finishTime.round();
+      final score2 = player2!.score * 10 - player2!.finishTime.round();
+      winnerLabel = score1 >= score2
+          ? 'P1 GAGNE ! (+${player1.score} €)'
+          : 'P2 GAGNE ! (${player2!.score} €)';
     }
   }
 }

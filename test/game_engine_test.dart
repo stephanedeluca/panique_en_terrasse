@@ -53,6 +53,7 @@ void main() {
       }
 
       expect(engine.player1.cupsRemaining, lessThan(initialCups));
+      expect(engine.player1.trayItems.length, equals(engine.player1.cupsRemaining));
       expect(engine.flyingCups.isNotEmpty || engine.callouts.isNotEmpty, isTrue);
     });
 

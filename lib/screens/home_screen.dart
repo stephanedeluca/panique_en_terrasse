@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/game_models.dart';
+import '../services/prefs_service.dart';
 import 'bluetooth_lobby_screen.dart';
 import 'design_showcase_screen.dart';
 import 'game_screen.dart';
@@ -12,7 +13,13 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _selectedLevelIndex = 0;
+  late int _selectedLevelIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedLevelIndex = PrefsService.instance.selectedLevelIndex.clamp(0, LevelConfig.levels.length - 1);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,13 +50,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
-                      'PANIQUE EN TERRASSE • STYLE LA LINEA',
-                      style: TextStyle(
+                    Text(
+                      'PANIQUE EN TERRASSE • CAISSE : ${PrefsService.instance.totalMoney} €',
+                      style: const TextStyle(
                         color: Colors.white70,
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: 2.0,
+                        letterSpacing: 1.8,
                       ),
                     ),
                     const SizedBox(height: 22),
@@ -79,9 +86,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           selected: selected,
                           selectedColor: Colors.white,
-                          backgroundColor: Colors.white.withValues(alpha: 0.14),
+                          backgroundColor: Colors.white.withOpacity(0.14),
                           side: const BorderSide(color: Colors.white, width: 1.8),
-                          onSelected: (_) => setState(() => _selectedLevelIndex = i),
+                          onSelected: (_) {
+                            setState(() => _selectedLevelIndex = i);
+                            PrefsService.instance.setSelectedLevelIndex(i);
+                          },
                         );
                       }),
                     ),
@@ -196,7 +206,7 @@ class _MenuActionButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.12),
+          color: Colors.white.withOpacity(0.12),
           border: Border.all(color: Colors.white, width: 2.2),
           borderRadius: BorderRadius.circular(14),
         ),

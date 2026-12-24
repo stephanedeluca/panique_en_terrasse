@@ -1,22 +1,26 @@
 name: garcon_panique_terrasse
-description: "GARÇON ! - Panique en Terrasse" : jeu mobile Flutter de serveur de café dans le style La Linea, en mode paysage avec multijoueur Bluetooth.
+description: "GARÇON ! - Panique en Terrasse - jeu mobile Flutter de serveur de café style La Linea en mode paysage."
 publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.2.0 <4.0.0'
+  sdk: '>=3.0.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
-  cupertino_icons: ^1.0.8
+  cupertino_icons: ^1.0.6
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^4.0.0
+  flutter_lints: ^3.0.0
 
 flutter:
   uses-material-design: true
   assets:
     - assets/design/reference_la_linea.jpg
+    - assets/sprites/
+    - assets/sprites/skates/
+    - assets/sprites/foot/
+    - assets/audio/

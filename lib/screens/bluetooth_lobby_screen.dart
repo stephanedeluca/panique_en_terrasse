@@ -17,8 +17,10 @@ class _BluetoothLobbyScreenState extends State<BluetoothLobbyScreen> {
   final _btService = BluetoothMultiplayerService();
   List<NearbyWaiterDevice> _devices = [];
   StreamSubscription<List<NearbyWaiterDevice>>? _sub;
+  StreamSubscription<NearbyWaiterDevice>? _connSub;
   bool _scanning = false;
   bool _connecting = false;
+  bool _launched = false;
 
   @override
   void initState() {
@@ -29,6 +31,19 @@ class _BluetoothLobbyScreenState extends State<BluetoothLobbyScreen> {
         _devices = list;
         _scanning = false;
       });
+    });
+    _connSub = _btService.connectedStream.listen((_) {
+      if (!mounted || _launched) return;
+      _launched = true;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => GameScreen(
+            initialLevelIndex: widget.levelIndex,
+            mode: GameMode.bluetooth,
+            bluetoothService: _btService,
+          ),
+        ),
+      );
     });
     _startScan();
   }
@@ -41,22 +56,15 @@ class _BluetoothLobbyScreenState extends State<BluetoothLobbyScreen> {
   Future<void> _connectAndPlay(NearbyWaiterDevice device) async {
     setState(() => _connecting = true);
     await _btService.connectTo(device);
-    if (!mounted) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => GameScreen(
-          initialLevelIndex: widget.levelIndex,
-          mode: GameMode.bluetooth,
-          bluetoothService: _btService,
-        ),
-      ),
-    );
   }
 
   @override
   void dispose() {
     _sub?.cancel();
-    _btService.dispose();
+    _connSub?.cancel();
+    if (!_launched) {
+      _btService.dispose();
+    }
     super.dispose();
   }
 
@@ -134,7 +142,7 @@ class _BluetoothLobbyScreenState extends State<BluetoothLobbyScreen> {
                                   borderRadius: BorderRadius.circular(12),
                                   side: const BorderSide(color: Colors.white, width: 1.8),
                                 ),
-                                tileColor: Colors.white.withValues(alpha: 0.12),
+                                tileColor: Colors.white.withOpacity(0.12),
                                 leading: const Icon(Icons.phone_iphone, color: Colors.white),
                                 title: Text(
                                   d.name,

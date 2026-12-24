@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/services.dart';
 
 enum BluetoothConnectionState {
   idle,
@@ -28,6 +29,7 @@ class RemoteWaiterPacket {
   final int cupsRemaining;
   final bool finished;
   final bool sendBanana;
+  final bool startRace;
 
   const RemoteWaiterPacket({
     required this.x,
@@ -37,6 +39,7 @@ class RemoteWaiterPacket {
     required this.cupsRemaining,
     required this.finished,
     this.sendBanana = false,
+    this.startRace = false,
   });
 
   String toJsonString() => jsonEncode({
@@ -47,6 +50,7 @@ class RemoteWaiterPacket {
         'c': cupsRemaining,
         'f': finished,
         'b': sendBanana,
+        'st': startRace,
       });
 
   factory RemoteWaiterPacket.fromJsonString(String raw) {
@@ -59,55 +63,103 @@ class RemoteWaiterPacket {
       cupsRemaining: (map['c'] as num).toInt(),
       finished: map['f'] as bool,
       sendBanana: (map['b'] as bool?) ?? false,
+      startRace: (map['st'] as bool?) ?? false,
     );
   }
 }
 
-/// Service d'abstraction Bluetooth Multijoueur.
-/// Prêt à être branché sur `flutter_nearby_connections` ou `flutter_blue_plus`.
-/// Fournit un mode découverte + simulation locale pour tester le lobby sans 2 appareils.
+/// Service multijoueur de proximité via iOS MultipeerConnectivity (Bluetooth + Wi-Fi P2P).
 class BluetoothMultiplayerService {
+  static const MethodChannel _channel = MethodChannel('garcon_panique_terrasse/multipeer');
+
   BluetoothConnectionState state = BluetoothConnectionState.idle;
   NearbyWaiterDevice? connectedDevice;
 
   final _devicesController = StreamController<List<NearbyWaiterDevice>>.broadcast();
+  final _connectedController = StreamController<NearbyWaiterDevice>.broadcast();
   final _packetController = StreamController<RemoteWaiterPacket>.broadcast();
 
   Stream<List<NearbyWaiterDevice>> get devicesStream => _devicesController.stream;
+  Stream<NearbyWaiterDevice> get connectedStream => _connectedController.stream;
   Stream<RemoteWaiterPacket> get incomingPackets => _packetController.stream;
+
+  BluetoothMultiplayerService() {
+    _channel.setMethodCallHandler(_handleNativeCall);
+  }
+
+  Future<dynamic> _handleNativeCall(MethodCall call) async {
+    switch (call.method) {
+      case 'onPeersChanged':
+        final rawList = (call.arguments as List<dynamic>? ?? []);
+        final devices = rawList.map((item) {
+          final m = Map<String, dynamic>.from(item as Map);
+          return NearbyWaiterDevice(
+            id: m['id'] as String? ?? '',
+            name: m['name'] as String? ?? 'Joueur',
+            signalRssi: -50,
+          );
+        }).toList();
+        _devicesController.add(devices);
+        break;
+      case 'onConnected':
+        final m = Map<String, dynamic>.from(call.arguments as Map);
+        final device = NearbyWaiterDevice(
+          id: m['id'] as String? ?? '',
+          name: m['name'] as String? ?? 'Joueur 2',
+          signalRssi: -45,
+        );
+        connectedDevice = device;
+        state = BluetoothConnectionState.connected;
+        _connectedController.add(device);
+        break;
+      case 'onDisconnected':
+        connectedDevice = null;
+        state = BluetoothConnectionState.idle;
+        break;
+      case 'onDataReceived':
+        final raw = call.arguments as String?;
+        if (raw != null) {
+          try {
+            _packetController.add(RemoteWaiterPacket.fromJsonString(raw));
+          } catch (_) {}
+        }
+        break;
+    }
+  }
 
   Future<void> startScan() async {
     state = BluetoothConnectionState.scanning;
     _devicesController.add([]);
-
-    await Future<void>.delayed(const Duration(milliseconds: 700));
-    if (state != BluetoothConnectionState.scanning) return;
-
-    _devicesController.add(const [
-      NearbyWaiterDevice(id: 'bt-01', name: 'iPhone de Léa (Serveur 2)', signalRssi: -48),
-      NearbyWaiterDevice(id: 'bt-02', name: 'Pixel de Marco (Bistrot)', signalRssi: -63),
-    ]);
+    try {
+      await _channel.invokeMethod('startDiscovery');
+    } catch (_) {}
   }
 
   Future<void> connectTo(NearbyWaiterDevice device) async {
     state = BluetoothConnectionState.connecting;
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    connectedDevice = device;
-    state = BluetoothConnectionState.connected;
+    try {
+      await _channel.invokeMethod('connectToPeer', {'id': device.id});
+    } catch (_) {}
   }
 
   void sendPacket(RemoteWaiterPacket packet) {
-    // Point d'intégration BLE GATT / Nearby Connections :
-    // Ici on sérialise `packet.toJsonString()` vers la caractéristique BLE ou le endpoint Nearby.
+    try {
+      _channel.invokeMethod('sendData', {'data': packet.toJsonString()});
+    } catch (_) {}
   }
 
   void disconnect() {
     connectedDevice = null;
     state = BluetoothConnectionState.idle;
+    try {
+      _channel.invokeMethod('disconnect');
+    } catch (_) {}
   }
 
   void dispose() {
+    disconnect();
     _devicesController.close();
+    _connectedController.close();
     _packetController.close();
   }
 }

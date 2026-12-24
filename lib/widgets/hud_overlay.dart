@@ -4,6 +4,8 @@ import '../models/game_models.dart';
 
 class HudOverlay extends StatelessWidget {
   final GameEngine engine;
+  final bool isMuted;
+  final VoidCallback onToggleMute;
   final VoidCallback onPause;
   final void Function(double balance) onBalanceChanged;
   final void Function(double throttle) onThrottleChanged;
@@ -14,6 +16,8 @@ class HudOverlay extends StatelessWidget {
   const HudOverlay({
     super.key,
     required this.engine,
+    this.isMuted = false,
+    required this.onToggleMute,
     required this.onPause,
     required this.onBalanceChanged,
     required this.onThrottleChanged,
@@ -44,12 +48,12 @@ class HudOverlay extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'P1: ${p1.cupsRemaining}/${p1.totalCups} ☕',
+                        'P1: ${p1.cupsRemaining}/${p1.totalCups} • ${p1.score} €',
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 18,
+                          fontSize: 16,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 1.0,
+                          letterSpacing: 0.8,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -61,23 +65,34 @@ class HudOverlay extends StatelessWidget {
                   ),
                 ),
 
-                // Haut centre : GARÇON ! + Progression
+                // Haut centre : Titre & But du niveau + Progression
                 Expanded(
                   flex: 2,
                   child: Column(
                     children: [
-                      const Text(
-                        'GARÇON !',
-                        style: TextStyle(
+                      Text(
+                        engine.level.title,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 26,
+                          fontSize: 14,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 3.0,
+                          letterSpacing: 1.5,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
+                      Text(
+                        'BUT : Livrer ${engine.level.totalCups} commandes intactes à la terrasse',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
                       SizedBox(
-                        width: 220,
+                        width: 240,
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(4),
                           child: LinearProgressIndicator(
@@ -86,16 +101,6 @@ class HudOverlay extends StatelessWidget {
                             backgroundColor: Colors.white24,
                             valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        engine.level.title,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.1,
                         ),
                       ),
                     ],
@@ -161,7 +166,18 @@ class HudOverlay extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        onPressed: onToggleMute,
+                        icon: Icon(
+                          isMuted ? Icons.volume_off : Icons.volume_up,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                      const SizedBox(width: 8),
                       IconButton(
                         onPressed: onPause,
                         icon: const Icon(Icons.pause_circle_outline, color: Colors.white, size: 28),
@@ -174,42 +190,14 @@ class HudOverlay extends StatelessWidget {
               ],
             ),
 
-            // --- CONTRÔLES TACTILES BAS (PAYSAGE) ---
+            // --- CONTRÔLES TACTILES BAS (PAYSAGE : FREIN/COURIR À GAUCHE, SAUTER À DROITE) ---
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                // Pouce gauche : Équilibre du plateau
+                // Pouce gauche : Frein & Courir
                 Row(
                   children: [
-                    _HoldButton(
-                      icon: Icons.rotate_left,
-                      label: 'PLATEAU',
-                      onHoldStart: () => onBalanceChanged(-1.0),
-                      onHoldEnd: () => onBalanceChanged(0.0),
-                    ),
-                    const SizedBox(width: 10),
-                    _HoldButton(
-                      icon: Icons.rotate_right,
-                      label: 'PLATEAU',
-                      onHoldStart: () => onBalanceChanged(1.0),
-                      onHoldEnd: () => onBalanceChanged(0.0),
-                    ),
-                  ],
-                ),
-
-                // Pouce droit : Frein / Accélérer / Sauter (+ Banane en duel)
-                Row(
-                  children: [
-                    if (onSendBanana != null) ...[
-                      _TapActionButton(
-                        icon: Icons.warning_amber_rounded,
-                        label: bananaCooldownSeconds > 0 ? '${bananaCooldownSeconds}s' : 'BANANE',
-                        enabled: bananaCooldownSeconds == 0,
-                        onTap: onSendBanana!,
-                      ),
-                      const SizedBox(width: 10),
-                    ],
                     _HoldButton(
                       icon: Icons.fast_rewind,
                       label: 'FREIN',
@@ -223,7 +211,21 @@ class HudOverlay extends StatelessWidget {
                       onHoldStart: () => onThrottleChanged(1.0),
                       onHoldEnd: () => onThrottleChanged(0.0),
                     ),
-                    const SizedBox(width: 10),
+                  ],
+                ),
+
+                // Pouce droit : Sauter (+ Banane en duel)
+                Row(
+                  children: [
+                    if (onSendBanana != null) ...[
+                      _TapActionButton(
+                        icon: Icons.warning_amber_rounded,
+                        label: bananaCooldownSeconds > 0 ? '${bananaCooldownSeconds}s' : 'BANANE',
+                        enabled: bananaCooldownSeconds == 0,
+                        onTap: onSendBanana!,
+                      ),
+                      const SizedBox(width: 10),
+                    ],
                     _TapActionButton(
                       icon: Icons.arrow_upward,
                       label: 'SAUTER',
@@ -315,7 +317,7 @@ class _HoldButton extends StatelessWidget {
         width: 66,
         height: 58,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.14),
+          color: Colors.white.withOpacity(0.14),
           border: Border.all(color: Colors.white, width: 2.2),
           borderRadius: BorderRadius.circular(14),
         ),
@@ -361,7 +363,7 @@ class _TapActionButton extends StatelessWidget {
           width: 68,
           height: 58,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.22),
+            color: Colors.white.withOpacity(0.22),
             border: Border.all(color: Colors.white, width: 2.4),
             borderRadius: BorderRadius.circular(14),
           ),
