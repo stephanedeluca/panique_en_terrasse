@@ -195,7 +195,7 @@ import UIKit
 
   func send(_ text: String) {
     guard !session.connectedPeers.isEmpty, let data = text.data(using: .utf8) else { return }
-    let mode: MCSessionSendDataMode = (text.contains("\"b\":true") || text.contains("\"st\":true")) ? .reliable : .unreliable
+    let mode: MCSessionSendDataMode = (text.contains("\"b\":true") || text.contains("\"r\":true")) ? .reliable : .unreliable
     try? session.send(data, toPeers: session.connectedPeers, with: mode)
   }
 

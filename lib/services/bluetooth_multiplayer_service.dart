@@ -29,7 +29,7 @@ class RemoteWaiterPacket {
   final int cupsRemaining;
   final bool finished;
   final bool sendBanana;
-  final bool startRace;
+  final bool ready;
 
   const RemoteWaiterPacket({
     required this.x,
@@ -39,7 +39,7 @@ class RemoteWaiterPacket {
     required this.cupsRemaining,
     required this.finished,
     this.sendBanana = false,
-    this.startRace = false,
+    this.ready = false,
   });
 
   String toJsonString() => jsonEncode({
@@ -50,7 +50,7 @@ class RemoteWaiterPacket {
         'c': cupsRemaining,
         'f': finished,
         'b': sendBanana,
-        'st': startRace,
+        'r': ready,
       });
 
   factory RemoteWaiterPacket.fromJsonString(String raw) {
@@ -63,7 +63,7 @@ class RemoteWaiterPacket {
       cupsRemaining: (map['c'] as num).toInt(),
       finished: map['f'] as bool,
       sendBanana: (map['b'] as bool?) ?? false,
-      startRace: (map['st'] as bool?) ?? false,
+      ready: (map['r'] as bool?) ?? false,
     );
   }
 }
