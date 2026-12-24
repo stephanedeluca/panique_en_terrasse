@@ -19,7 +19,8 @@ class AudioService {
   Future<void> startBgm({int? levelIndex}) async {
     if (levelIndex != null) _currentLevelIndex = levelIndex;
     if (muted) return;
-    final track = 'assets/audio/bistro_lvl${_currentLevelIndex.clamp(1, 3)}.wav';
+    final trackIdx = ((_currentLevelIndex - 1) % 3) + 1;
+    final track = 'assets/audio/bistro_lvl$trackIdx.wav';
     try {
       await _channel.invokeMethod('playBgm', {
         'asset': track,

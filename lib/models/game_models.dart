@@ -212,6 +212,7 @@ class LevelConfig {
   final double windStrength;
   final List<TrayItem> initialTrayItems;
   final TerrainProfile terrain;
+  final List<Obstacle> Function()? scriptedObstaclesBuilder;
   int get totalCups => initialTrayItems.length;
 
   const LevelConfig({
@@ -227,18 +228,68 @@ class LevelConfig {
     required this.windStrength,
     required this.initialTrayItems,
     required this.terrain,
+    this.scriptedObstaclesBuilder,
   });
+
+  static List<Obstacle> _lvl1Obstacles() => [
+        // Acte 1 : Apprentissage sûr (flaque puis pigeon au sol)
+        Obstacle(id: 'l1_1', x: 500, width: 70, height: 10, type: ObstacleType.puddle),
+        Obstacle(id: 'l1_2', x: 820, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.ground),
+        // Acte 2 : Palier haut après rampe (chien + pigeon en vol)
+        Obstacle(id: 'l1_3', x: 1420, width: 56, height: 32, type: ObstacleType.dog),
+        Obstacle(id: 'l1_4', x: 1730, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.flying, dynamicY: 142),
+        // Acte 3 : Descente escalier + final rythmé
+        Obstacle(id: 'l1_5', x: 2260, width: 72, height: 10, type: ObstacleType.puddle),
+        Obstacle(id: 'l1_6', x: 2580, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.takingOff),
+        Obstacle(id: 'l1_7', x: 2900, width: 56, height: 32, type: ObstacleType.dog),
+      ];
+
+  static List<Obstacle> _lvl2Obstacles() => [
+        // Acte 1 : Mise en jambe en patins avant l'escalier
+        Obstacle(id: 'l2_1', x: 510, width: 72, height: 10, type: ObstacleType.puddle),
+        // Acte 2 : Palier haut puis grande descente rapide
+        Obstacle(id: 'l2_2', x: 1120, width: 58, height: 34, type: ObstacleType.dog),
+        Obstacle(id: 'l2_3', x: 2460, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.flying, dynamicY: 142),
+        Obstacle(id: 'l2_4', x: 2720, width: 74, height: 10, type: ObstacleType.puddle),
+        // Acte 3 : Remontée & finition
+        Obstacle(id: 'l2_5', x: 3680, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.landing, dynamicY: 145),
+        Obstacle(id: 'l2_6', x: 3980, width: 58, height: 34, type: ObstacleType.dog),
+        Obstacle(id: 'l2_7', x: 4540, width: 72, height: 10, type: ObstacleType.puddle),
+      ];
+
+  static List<Obstacle> _lvl3Obstacles() => [
+        // Pump-track en patins : vagues + pigeons synchronisés
+        Obstacle(id: 'l3_1', x: 520, width: 72, height: 10, type: ObstacleType.puddle),
+        Obstacle(id: 'l3_2', x: 1180, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.takingOff),
+        Obstacle(id: 'l3_3', x: 1620, width: 58, height: 34, type: ObstacleType.dog),
+        Obstacle(id: 'l3_4', x: 2380, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.flying, dynamicY: 142),
+        Obstacle(id: 'l3_5', x: 2740, width: 74, height: 10, type: ObstacleType.puddle),
+        Obstacle(id: 'l3_6', x: 3420, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.ground),
+        Obstacle(id: 'l3_7', x: 3820, width: 58, height: 34, type: ObstacleType.dog),
+        Obstacle(id: 'l3_8', x: 4560, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.landing, dynamicY: 145),
+      ];
+
+  static List<Obstacle> _lvl4Obstacles() => [
+        // Tempête & rafales : rythme exigeant mais juste
+        Obstacle(id: 'l4_1', x: 500, width: 72, height: 10, type: ObstacleType.puddle),
+        Obstacle(id: 'l4_2', x: 1200, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.flying, dynamicY: 142),
+        Obstacle(id: 'l4_3', x: 2560, width: 58, height: 34, type: ObstacleType.dog),
+        Obstacle(id: 'l4_4', x: 2900, width: 74, height: 10, type: ObstacleType.puddle),
+        Obstacle(id: 'l4_5', x: 3560, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.takingOff),
+        Obstacle(id: 'l4_6', x: 3920, width: 58, height: 34, type: ObstacleType.dog),
+        Obstacle(id: 'l4_7', x: 4720, width: 46, height: 28, type: ObstacleType.pigeon, pigeonBehavior: PigeonBehavior.flying, dynamicY: 142),
+      ];
 
   static const List<LevelConfig> levels = [
     LevelConfig(
       index: 1,
       title: 'NIVEAU 1 : TERRASSE MATINALE',
-      subtitle: 'À pied — Petites rampes et escalier doux',
+      subtitle: 'À pied — Apprentissage fluide & petites rampes',
       backgroundColor: Color(0xFF0044A5),
       handicap: WaiterHandicap.foot,
-      trackLength: 3200,
-      maxSpeed: 340,
-      acceleration: 420,
+      trackLength: 3400,
+      maxSpeed: 350,
+      acceleration: 440,
       friction: 320,
       windStrength: 0.0,
       initialTrayItems: [
@@ -247,24 +298,25 @@ class LevelConfig {
         TrayItem(id: 'n1_g1', kind: TrayItemKind.waterGlass, slotOffsetX: 74),
       ],
       terrain: TerrainProfile([
-        TerrainSegment(startX: 0, endX: 700, startY: 0, endY: 0, kind: TerrainSegmentKind.flat),
-        TerrainSegment(startX: 700, endX: 1100, startY: 0, endY: 48, kind: TerrainSegmentKind.ramp),
-        TerrainSegment(startX: 1100, endX: 1600, startY: 48, endY: 48, kind: TerrainSegmentKind.flat),
-        TerrainSegment(startX: 1600, endX: 1850, startY: 48, endY: 0, kind: TerrainSegmentKind.stairs, steps: 3),
-        TerrainSegment(startX: 1850, endX: 2500, startY: 0, endY: 0, kind: TerrainSegmentKind.flat),
-        TerrainSegment(startX: 2500, endX: 2800, startY: 0, endY: 36, kind: TerrainSegmentKind.ramp),
-        TerrainSegment(startX: 2800, endX: 3400, startY: 36, endY: 36, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 0, endX: 900, startY: 0, endY: 0, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 900, endX: 1280, startY: 0, endY: 48, kind: TerrainSegmentKind.ramp),
+        TerrainSegment(startX: 1280, endX: 1850, startY: 48, endY: 48, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 1850, endX: 2120, startY: 48, endY: 0, kind: TerrainSegmentKind.stairs, steps: 3),
+        TerrainSegment(startX: 2120, endX: 3000, startY: 0, endY: 0, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 3000, endX: 3260, startY: 0, endY: 32, kind: TerrainSegmentKind.ramp),
+        TerrainSegment(startX: 3260, endX: 3600, startY: 32, endY: 32, kind: TerrainSegmentKind.flat),
       ]),
+      scriptedObstaclesBuilder: _lvl1Obstacles,
     ),
     LevelConfig(
       index: 2,
       title: 'NIVEAU 2 : RUSH DU MIDI',
-      subtitle: 'Patins à roulettes — Forte inertie : anticipez vos freinages sur les rampes !',
+      subtitle: 'Patins à roulettes — Grande descente & inertie',
       backgroundColor: Color(0xFF003285),
       handicap: WaiterHandicap.rollerSkates,
       trackLength: 4800,
       maxSpeed: 500,
-      acceleration: 240,
+      acceleration: 250,
       friction: 28,
       windStrength: 0.12,
       initialTrayItems: [
@@ -273,46 +325,79 @@ class LevelConfig {
         TrayItem(id: 'n2_g1', kind: TrayItemKind.waterGlass, slotOffsetX: 78),
       ],
       terrain: TerrainProfile([
-        TerrainSegment(startX: 0, endX: 550, startY: 0, endY: 0, kind: TerrainSegmentKind.flat),
-        TerrainSegment(startX: 550, endX: 900, startY: 0, endY: 72, kind: TerrainSegmentKind.stairs, steps: 4),
-        TerrainSegment(startX: 900, endX: 1350, startY: 72, endY: 72, kind: TerrainSegmentKind.flat),
-        TerrainSegment(startX: 1350, endX: 2250, startY: 72, endY: -55, kind: TerrainSegmentKind.ramp),
-        TerrainSegment(startX: 2250, endX: 2750, startY: -55, endY: -55, kind: TerrainSegmentKind.flat),
-        TerrainSegment(startX: 2750, endX: 3450, startY: -55, endY: 60, kind: TerrainSegmentKind.ramp),
-        TerrainSegment(startX: 3450, endX: 3950, startY: 60, endY: 60, kind: TerrainSegmentKind.flat),
-        TerrainSegment(startX: 3950, endX: 4250, startY: 60, endY: 0, kind: TerrainSegmentKind.stairs, steps: 3),
-        TerrainSegment(startX: 4250, endX: 5000, startY: 0, endY: 0, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 0, endX: 600, startY: 0, endY: 0, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 600, endX: 950, startY: 0, endY: 72, kind: TerrainSegmentKind.stairs, steps: 4),
+        TerrainSegment(startX: 950, endX: 1380, startY: 72, endY: 72, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 1380, endX: 2280, startY: 72, endY: -55, kind: TerrainSegmentKind.ramp),
+        TerrainSegment(startX: 2280, endX: 2880, startY: -55, endY: -55, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 2880, endX: 3520, startY: -55, endY: 60, kind: TerrainSegmentKind.ramp),
+        TerrainSegment(startX: 3520, endX: 4120, startY: 60, endY: 60, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 4120, endX: 4420, startY: 60, endY: 0, kind: TerrainSegmentKind.stairs, steps: 3),
+        TerrainSegment(startX: 4420, endX: 5000, startY: 0, endY: 0, kind: TerrainSegmentKind.flat),
       ]),
+      scriptedObstaclesBuilder: _lvl2Obstacles,
     ),
     LevelConfig(
       index: 3,
-      title: 'NIVEAU 3 : TEMPÊTE EN TERRASSE',
-      subtitle: 'Trottinette & Rafales — Dénivelés extrêmes & 4 commandes',
+      title: 'NIVEAU 3 : VAGUES DES QUAIS',
+      subtitle: 'Patins à roulettes — Vagues rythmées & 4 commandes',
+      backgroundColor: Color(0xFF0A2463),
+      handicap: WaiterHandicap.rollerSkates,
+      trackLength: 5000,
+      maxSpeed: 520,
+      acceleration: 270,
+      friction: 32,
+      windStrength: 0.22,
+      initialTrayItems: [
+        TrayItem(id: 'n3q_cr', kind: TrayItemKind.croissant, slotOffsetX: -108),
+        TrayItem(id: 'n3q_c1', kind: TrayItemKind.coffeeCup, slotOffsetX: -36),
+        TrayItem(id: 'n3q_tp', kind: TrayItemKind.teapot, slotOffsetX: 36),
+        TrayItem(id: 'n3q_g1', kind: TrayItemKind.waterGlass, slotOffsetX: 108),
+      ],
+      terrain: TerrainProfile([
+        TerrainSegment(startX: 0, endX: 620, startY: 0, endY: 0, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 620, endX: 1040, startY: 0, endY: 56, kind: TerrainSegmentKind.ramp),
+        TerrainSegment(startX: 1040, endX: 1420, startY: 56, endY: 56, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 1420, endX: 1840, startY: 56, endY: -36, kind: TerrainSegmentKind.ramp),
+        TerrainSegment(startX: 1840, endX: 2220, startY: -36, endY: -36, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 2220, endX: 2920, startY: -36, endY: -36, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 2920, endX: 3280, startY: -36, endY: 54, kind: TerrainSegmentKind.stairs, steps: 4),
+        TerrainSegment(startX: 3280, endX: 4000, startY: 54, endY: 54, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 4000, endX: 4400, startY: 54, endY: 0, kind: TerrainSegmentKind.ramp),
+        TerrainSegment(startX: 4400, endX: 5200, startY: 0, endY: 0, kind: TerrainSegmentKind.flat),
+      ]),
+      scriptedObstaclesBuilder: _lvl3Obstacles,
+    ),
+    LevelConfig(
+      index: 4,
+      title: 'NIVEAU 4 : TEMPÊTE EN TERRASSE',
+      subtitle: 'Trottinette & Rafales — Dénivelés extrêmes & Grand Cru',
       backgroundColor: Color(0xFF9E1B32),
       handicap: WaiterHandicap.scooterWind,
-      trackLength: 4800,
+      trackLength: 5200,
       maxSpeed: 540,
       acceleration: 390,
       friction: 140,
-      windStrength: 0.45,
+      windStrength: 0.42,
       initialTrayItems: [
-        TrayItem(id: 'n3_cr', kind: TrayItemKind.croissant, slotOffsetX: -112),
-        TrayItem(id: 'n3_wb', kind: TrayItemKind.wineBottle, slotOffsetX: -40),
-        TrayItem(id: 'n3_tp', kind: TrayItemKind.teapot, slotOffsetX: 36),
-        TrayItem(id: 'n3_g2', kind: TrayItemKind.waterGlass, slotOffsetX: 112),
+        TrayItem(id: 'n4_cr', kind: TrayItemKind.croissant, slotOffsetX: -112),
+        TrayItem(id: 'n4_wb', kind: TrayItemKind.wineBottle, slotOffsetX: -40),
+        TrayItem(id: 'n4_tp', kind: TrayItemKind.teapot, slotOffsetX: 36),
+        TrayItem(id: 'n4_g2', kind: TrayItemKind.waterGlass, slotOffsetX: 112),
       ],
       terrain: TerrainProfile([
-        TerrainSegment(startX: 0, endX: 500, startY: 0, endY: 0, kind: TerrainSegmentKind.flat),
-        TerrainSegment(startX: 500, endX: 950, startY: 0, endY: 88, kind: TerrainSegmentKind.ramp),
-        TerrainSegment(startX: 950, endX: 1400, startY: 88, endY: 88, kind: TerrainSegmentKind.flat),
-        TerrainSegment(startX: 1400, endX: 1750, startY: 88, endY: 0, kind: TerrainSegmentKind.stairs, steps: 5),
-        TerrainSegment(startX: 1750, endX: 2300, startY: 0, endY: -56, kind: TerrainSegmentKind.ramp),
-        TerrainSegment(startX: 2300, endX: 2800, startY: -56, endY: -56, kind: TerrainSegmentKind.flat),
-        TerrainSegment(startX: 2800, endX: 3150, startY: -56, endY: 40, kind: TerrainSegmentKind.stairs, steps: 4),
-        TerrainSegment(startX: 3150, endX: 3750, startY: 40, endY: 40, kind: TerrainSegmentKind.flat),
-        TerrainSegment(startX: 3750, endX: 4300, startY: 40, endY: 110, kind: TerrainSegmentKind.ramp),
-        TerrainSegment(startX: 4300, endX: 5000, startY: 110, endY: 110, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 0, endX: 580, startY: 0, endY: 0, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 580, endX: 1020, startY: 0, endY: 88, kind: TerrainSegmentKind.ramp),
+        TerrainSegment(startX: 1020, endX: 1420, startY: 88, endY: 88, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 1420, endX: 1780, startY: 88, endY: 0, kind: TerrainSegmentKind.stairs, steps: 5),
+        TerrainSegment(startX: 1780, endX: 2350, startY: 0, endY: -56, kind: TerrainSegmentKind.ramp),
+        TerrainSegment(startX: 2350, endX: 3000, startY: -56, endY: -56, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 3000, endX: 3360, startY: -56, endY: 44, kind: TerrainSegmentKind.stairs, steps: 4),
+        TerrainSegment(startX: 3360, endX: 4060, startY: 44, endY: 44, kind: TerrainSegmentKind.flat),
+        TerrainSegment(startX: 4060, endX: 4540, startY: 44, endY: 110, kind: TerrainSegmentKind.ramp),
+        TerrainSegment(startX: 4540, endX: 5400, startY: 110, endY: 110, kind: TerrainSegmentKind.flat),
       ]),
+      scriptedObstaclesBuilder: _lvl4Obstacles,
     ),
   ];
 }

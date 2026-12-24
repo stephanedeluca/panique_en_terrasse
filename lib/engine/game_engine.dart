@@ -62,6 +62,10 @@ class GameEngine {
     for (double tx = 1150; tx < level.trackLength - 500; tx += 1150) {
       passingTableXs.add(tx);
     }
+    if (level.scriptedObstaclesBuilder != null) {
+      obstacles.addAll(level.scriptedObstaclesBuilder!());
+      return;
+    }
     double cursor = 460;
     int idx = 0;
     while (cursor < level.trackLength - 320) {
