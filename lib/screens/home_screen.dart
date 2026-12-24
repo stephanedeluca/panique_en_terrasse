@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../models/game_models.dart';
 import '../services/prefs_service.dart';
 import 'bluetooth_lobby_screen.dart';
-import 'design_showcase_screen.dart';
 import 'game_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -135,19 +134,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => BluetoothLobbyScreen(levelIndex: _selectedLevelIndex),
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    _MenuActionButton(
-                      icon: Icons.layers_outlined,
-                      title: 'APERÇU DESIGN 1:1',
-                      subtitle: 'Duplication exacte de la référence La Linea',
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const DesignShowcaseScreen(),
                           ),
                         );
                       },
